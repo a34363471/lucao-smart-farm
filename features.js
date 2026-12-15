@@ -25,7 +25,6 @@ function speakSummary () { speak(`${$('#eHead').textContent}。${$$('#eList li')
 
 /* ---------- 遠端智慧灌溉 7 步驟 ---------- */
 const IRR = {}
-const irrBoost = () => +$('#irrFast').value
 const IRR_STEPS = [['農民手機按下灌溉按鈕', '農民在手機按下按鈕'], ['雲端傳訊', '指令送到雲端，再傳給田裡'], ['現場控制器啟動抽水', '控制器收到指令，馬達開始抽水'], ['開啟閥門', '電磁閥或進水閘門打開'], ['水位感測達到條件', '感測器一直在量，到目標值才進下一步'], ['自動停止', '控制器關掉水泵和閥門'], ['網站顯示完成', '回報到網站和手機']]
 let irrState = { k: null, step: -1, note: '' }
 function drawIrr () {
@@ -46,6 +45,9 @@ async function irrigate (k = cur.key) {
   if (rain24(w) > 5) { irrState = { k, step: -1, note: '24 小時內預估下雨，先不澆水。' }; return drawIrr() }
   if (!rotationOk()) { irrState = { k, step: -1, note: '現在還沒輪到這區供水（水利會輪灌），先不放水。' }; return drawIrr() }
   IRR[k] = true
+  const mins = Math.round((target - level(k)) / (k === 'rice' ? 0.1 : 0.2))
+  if (speedNow() < 300) setSpeed(300)
+  toast(`實際灌水約要 ${mins} 分鐘，已幫你快轉`)
   try {
     say(0, '收到你的指令。'); record(k, '遠端灌溉：農民手機按下灌溉按鈕', '', 'info'); speak('收到，開始澆水'); await nap(1100)
     say(1, '指令送出（這一步是模擬，沒有真的連到雲端）。'); await nap(1100)
@@ -62,28 +64,42 @@ $('#irr').onclick = () => irrigate()
 const _drawSense = drawSense
 drawSense = function () { _drawSense(); drawIrr() }
 
-/* ---------- 精準噴藥：只噴機器人標記的地方 ---------- */
-let spotPt = null
-spotOn = () => !!spotPt && $('#spotSpot').checked
+/* ---------- 噴藥範圍：整塊／指定一塊／機器人標記處 ---------- */
+let spotPt = null, spotMode = 'all'
+const spotSize = () => +$('#spotSize').value
+const centroidM = (P) => [P.reduce((a, p) => a + p[0], 0) / P.length, P.reduce((a, p) => a + p[1], 0) / P.length]
+spotOn = () => mk === 'drone' && spotMode !== 'all' && !!spotPt
+spotPicking = () => mk === 'drone' && spotMode === 'pick' && $('#job').classList.contains('on')
 spotBox = (fence) => {
   if (!spotPt) return fence
-  for (let h = 9; h >= 3; h -= 1) {
-    const box = [[-h, -h], [h, -h], [h, h], [-h, h]].map(([a, b]) => [spotPt[0] + a, spotPt[1] + b])
+  const c = inPoly(fence, spotPt) ? spotPt : centroidM(fence)
+  for (let h = spotSize() / 2; h >= 3; h -= 1) {
+    const box = [[-h, -h], [h, -h], [h, h], [-h, h]].map(([a, b]) => [c[0] + a, c[1] + b])
     if (box.every((p) => inPoly(fence, p))) return box
   }
   return fence
 }
+pickSpot = (ll) => { spotPt = toM(ll); painted.clearLayers(); veh?.remove(); plan() }
 function refreshSpot () {
-  const r = records.find((x) => x.k === cur.key && x.level === 'alert' && !x.done && x.pos)
-  spotPt = r ? toM(L.latLng(r.pos)) : null
-  $('#spotSpot').disabled = !spotPt || mk !== 'drone'
-  $('#spotNote').textContent = spotPt ? `（${r.what.replace('發現', '')}，${r.t.slice(5)}）` : '（機器人還沒標記任何地方）'
-  if ($('#spotSpot').disabled) $('#spotAll').checked = true
+  if (!cur) return
+  const robotRec = records.find((x) => x.k === cur.key && x.level === 'alert' && !x.done && x.pos)
+  if (spotMode === 'robot') spotPt = robotRec ? toM(L.latLng(robotRec.pos)) : null
+  else if (spotMode === 'pick') { if (!spotPt) spotPt = centroidM(BOTS[cur.key].P) } else spotPt = null
+  $$('[data-rg]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.rg === spotMode))
+  const s = spotSize()
+  $('#spotSizeBox').hidden = spotMode === 'all'
+  $('#spotSizeV').textContent = `${s} 公尺`
+  $('#askRobot').hidden = !(spotMode === 'robot' && !spotPt)
+  $('#rangeNote').textContent = spotMode === 'all' ? `整塊田 ${jiaText(cur.m2)}（${dimsText(cur)}）`
+    : spotMode === 'pick' ? `${s} × ${s} 公尺 = ${s * s} 平方公尺 ≈ ${jiaText(s * s)}（1 分約 970 平方公尺，約 2.3 個籃球場）。在地圖上點別的位置可以換地方。`
+      : robotRec ? `機器人標記：${robotRec.what.replace('發現', '')}（${robotRec.t.slice(5)}），噴 ${s} × ${s} 公尺 ≈ ${jiaText(s * s)}` : '機器人還沒有標記任何地方。'
 }
-spotReset = () => { spotPt = null }
+spotReset = () => { spotPt = null; spotMode = 'all' }
 const _plan = plan
 plan = function () { if (cur) refreshSpot(); _plan() }
-$$('[name=spot]').forEach((x) => (x.onchange = () => { painted.clearLayers(); veh?.remove(); plan() }))
+$$('[data-rg]').forEach((x) => (x.onclick = () => { spotMode = x.dataset.rg; spotPt = null; painted.clearLayers(); veh?.remove(); plan() }))
+$('#spotSize').oninput = () => { painted.clearLayers(); veh?.remove(); plan() }
+$('#askRobot').onclick = () => { const [n, a] = ISSUES[cur.key][0]; tab('patrol'); setSpeed(Math.max(speedNow(), 60)); place(n, a, false); toast('機器人出發去找了，找到後回「農機作業」就會有標記') }
 const _found = found
 found = function (k, b, i) { _found(k, b, i); showDetect(i.name); if (cur.key === k) refreshSpot() }
 function showDetect (name) {
@@ -96,9 +112,13 @@ setInterval(() => lsave('stats', STATS), 3000)
 const _finish2 = finish
 finish = function (ok) {
   const used = job && ok && mk === 'drone' && spotOn() ? { k: job.c.key, saved: job.c.m2 - job.m2 } : null
-  const rec = used && records.find((x) => x.k === used.k && x.level === 'alert' && !x.done && x.pos)
+  const rec = used && spotMode === 'robot' && records.find((x) => x.k === used.k && x.level === 'alert' && !x.done && x.pos)
   _finish2(ok)
-  if (used && rec) { rec.done = true; STATS.savedM2 += Math.max(0, used.saved); record(used.k, '精準噴藥完成，這個異常已處理', `只噴機器人標記的地方，比整塊田少噴約 ${jiaText(Math.max(0, used.saved))}。`, 'info'); lsave('records', records); drawRecords() }
+  if (used) {
+    STATS.savedM2 += Math.max(0, used.saved)
+    if (rec) rec.done = true
+    record(used.k, rec ? '精準噴藥完成，這個異常已處理' : '指定位置噴藥完成', `只噴一小塊，比整塊田少噴約 ${jiaText(Math.max(0, used.saved))}。`, 'info'); lsave('records', records); drawRecords()
+  }
   if (cur) refreshSpot()
 }
 
@@ -117,21 +137,21 @@ async function coop () {
   const crop = !fallow(k)
   const list = crop ? ['地面機器人巡田，辨識病蟲害', '機器人標記位置', '無人機只噴標記的地方', '記錄處理結果，開始安全採收期'] : ['機器人巡田，確認沒有障礙和人', '鐵牛 GPS 自動整地', '插秧機自動插秧', '機器人接手每天巡田']
   try {
-    $('#rspeed').value = '20'; $('#rate').value = '30'
+    setSpeed(300)
     if (crop) {
       drawCoop(list, 0, '機器人走在田埂上，找蟲害…'); tab('patrol')
       const [name, advice] = ISSUES[k][0]; place(name, advice, false)
       await until(() => !b.issues.length, 150)
       drawCoop(list, 1, `標記：${name}`); await nap(1500)
-      tab('job'); machine('drone'); refreshSpot(); $('#spotSpot').checked = true; plan(); clr(); drawCoop(list, 2, '無人機飛過去，只噴這一小塊。')
-      start(); await until(() => !job, 200)
+      tab('job'); machine('drone'); spotMode = 'robot'; refreshSpot(); plan(); drawCoop(list, 2, '無人機飛過去，只噴這一小塊。')
+      await launch(); await until(() => !job, 200)
       drawCoop(list, 4, '完成。藥只用在有問題的地方。')
     } else {
       drawCoop(list, 0, '機器人沿田埂巡一圈…'); tab('patrol'); patrol(k, true)
       await until(() => b.mode !== 'patrol', 120)
-      drawCoop(list, 1, '確認沒有人和動物，解除鎖定，鐵牛出發。'); tab('job'); machine('tractor'); plan(); clr(); await nap(800); start()
+      drawCoop(list, 1, '確認沒有人和動物，解除鎖定，鐵牛出發。'); tab('job'); machine('tractor'); plan(); await launch()
       await until(() => !job, 200)
-      drawCoop(list, 2, '整地完成，換插秧機。'); machine('planter'); plan(); clr(); await nap(800); start()
+      drawCoop(list, 2, '整地完成，換插秧機。'); machine('planter'); plan(); await launch()
       await until(() => !job, 200)
       drawCoop(list, 3, '插秧完成（一期作約 1–2 月插秧，這裡是模擬）。'); await nap(1500)
       drawCoop(list, 4, '機器人開始每天巡田。')
@@ -172,72 +192,6 @@ $('#eCrops').innerHTML = KEYS.map((k) => `<button data-ec="${k}">${CROPS[k].name
 $$('[data-ec]').forEach((x) => (x.onclick = () => { select(x.dataset.ec, false); $$('[data-ec]').forEach((y) => y.setAttribute('aria-pressed', y === x)) }))
 $$('[data-ec]')[0].setAttribute('aria-pressed', true)
 
-/* ---------- 簡報內容選單 ---------- */
-$('#menuBtn').onclick = (e) => { e.stopPropagation(); $('#menuList').hidden = !$('#menuList').hidden }
-document.addEventListener('click', () => ($('#menuList').hidden = true))
-$$('#menuList [data-open]').forEach((x) => x.addEventListener('click', () => ($('#menuList').hidden = true)))
-
-/* ---------- 功能對照表：簡報每一句對到網站哪裡 ---------- */
-const TAGS = { real: ['真實運算', '資料或運算是真的'], data: ['真實資料', '真的資料，但不是田裡的感測器'], sub: ['代替', '用別的真實東西暫時代替'], sim: ['模擬', '畫面模擬，沒有實體'], future: ['規劃', '還沒做出來的設計'] }
-const FEATS = [
-  ['第 1 頁・AI 人型巡田機器人', [
-    ['定時自主巡田', '機器人分頁「定時自主巡田」，時間到五台一起出發', 'sim', () => { tab('patrol') }],
-    ['第一人稱即時影像回傳', '機器人視角：俯視跟隨（空照圖）或田邊 360 實景（Google 街景）', 'sub', () => { tab('patrol'); setCamera('street') }],
-    ['AI 辨識病蟲害', '機器人走到附近發現異常、標出名稱並自動記錄；另有照片葉色分析（本機真的在算）', 'sim', () => { tab('patrol') }],
-    ['AI 辨識動物入侵', '「野狗闖入」考題：機器人偵測到後通知，農機自動停', 'sim', () => { tab('patrol') }]]],
-  ['第 1 頁・IoT 智慧農業設備', [
-    ['監測土壤濕度、溫度', '感測灌溉分頁的儀表與地圖上的感測桿（含座標）', 'data', () => { tab('sense') }],
-    ['水田水位', '水位計：手動回報或灌溉時模擬上升', 'sim', () => { select('rice'); tab('sense') }],
-    ['智慧灌溉建議', '依作物階段的適宜範圍、雨量、輪灌，機器人給建議或自動放水', 'real', () => { tab('sense') }],
-    ['遠端控制', '感測灌溉分頁的「遠端智慧灌溉」', 'sim', () => { tab('sense') }]]],
-  ['第 1 頁・智慧農務管理網站', [
-    ['大字體、大按鈕', '右上「長輩模式」', 'real', () => $('#elder').click()],
-    ['語音提示', '右上「語音提示」＋長輩模式「念給我聽」，用瀏覽器語音真的會念', 'real', () => $('#voice').click()],
-    ['整合儀表板、地圖與遠端控制', '主畫面：地圖＋儀表＋控制在同一頁', 'real', () => {}]]],
-  ['第 1 頁・遠端智慧灌溉 7 步驟', [
-    ['手機按鈕 → 雲端 → 控制器抽水開閥 → 水位感測 → 自動停止 → 網站顯示完成', '「遠端智慧灌溉」逐步亮燈，閥門與水位真的連動', 'sim', () => { select('corn'); tab('sense') }]]],
-  ['第 2 頁・未來可延伸科技', [
-    ['整地、插秧串接插秧機與鐵牛，結合 GPS 自動駕駛', '智慧農機分頁：鐵牛整地、插秧機插秧，有 GPS 讀數與電子圍籬', 'sim', () => { select('rice'); tab('job') }],
-    ['機器人巡邏辨識 → 無人機精準噴藥 → 自動化農機', '智慧農機分頁「一鍵多機協同」；噴藥可選「只噴機器人標記的地方」', 'sim', () => { select('corn'); tab('job') }],
-    ['模組化套件推廣至朴子、義竹', '簡報內容選單「推廣套件」', 'future', () => modal('kits')]]],
-  ['第 2 頁・SDGs 與總結', [
-    ['SDG 11、2、9 的成果呼應', '簡報內容選單「SDG 成果」，數字來自這次展示累積的模擬', 'sim', () => modal('sdg')]]],
-  ['QR code', [
-    ['農場 3D 空間虛擬導覽', '簡報內容選單「3D 農場配置」（你們自己的模型）', 'real', () => modal('farm3d')],
-    ['智慧農務管理網站 QR', '簡報內容選單「掃描體驗」，網站放上網路後做成 QR', 'real', () => modal('qr')]]],
-]
-function drawFeats () {
-  $('#featTable').innerHTML = FEATS.map(([h, rows], g) => `<h3>${h}</h3>` + rows.map(([a, b, t], i) => `<div class="frow"><div><b>${a}</b><span>${b}</span></div><i class="tag ${t}" title="${TAGS[t][1]}">${TAGS[t][0]}</i><button data-f="${g}-${i}">試試看</button></div>`).join('')).join('')
-  $$('#featTable [data-f]').forEach((x) => (x.onclick = () => { const [g, i] = x.dataset.f.split('-'); modal(); FEATS[g][1][i][3]() }))
-}
-drawFeats()
-
-/* ---------- 推廣套件（規劃）：朴子、義竹 ---------- */
-const KITS = {
-  patrol: ['巡田模組', ['巡田機器人 1 台（含充電點）', '鏡頭與病蟲害辨識模組', '巡田紀錄與通知（網站）']],
-  water: ['灌溉模組', ['土壤濕度＋土溫桿 2 支', '氣象桿 1 支', '水田水位計或滴灌電磁閥', '現場控制器（抽水、開閥）', '雲端傳訊']],
-  machine: ['農機自動化模組', ['GPS 定位模組', '串接插秧機／鐵牛的控制模組', '電子圍籬與人員偵測停車']],
-}
-let kitMap, kitPick = { patrol: true, water: true, machine: false }, kitTown = '朴子'
-const TOWNS = { 朴子: [23.4648, 120.2468], 義竹: [23.3361, 120.2437], 鹿草: [23.4, 120.3] }
-function drawKits () {
-  $('#kitPick').innerHTML = Object.entries(KITS).map(([k, [n]]) => `<label class="confirm"><input type="checkbox" data-kit="${k}" ${kitPick[k] ? 'checked' : ''}> ${n}</label>`).join('')
-  $$('[data-kit]').forEach((x) => (x.onchange = () => { kitPick[x.dataset.kit] = x.checked; drawKits() }))
-  const picked = Object.entries(KITS).filter(([k]) => kitPick[k])
-  $('#kitList').innerHTML = `<b>${kitTown}的套件（規劃）</b>` + (picked.map(([, [n, items]]) => `<h4>${n}</h4><ul>${items.map((x) => `<li>${x}</li>`).join('')}</ul>`).join('') || '<p>還沒選模組。</p>')
-  $$('[data-town]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.town === kitTown))
-}
-function openKits () {
-  if (!kitMap) {
-    kitMap = L.map('kitMap', { zoomSnap: 0.25 }).setView([23.4, 120.27], 11)
-    L.tileLayer('https://wmts.nlsc.gov.tw/wmts/PHOTO2/default/GoogleMapsCompatible/{z}/{y}/{x}', { maxZoom: 18 }).addTo(kitMap)
-    Object.entries(TOWNS).forEach(([n, p]) => L.marker(p, { icon: L.divIcon({ className: 'town', html: n === '鹿草' ? '鹿草（示範）' : n, iconSize: [96, 26] }) }).addTo(kitMap).on('click', () => { if (n !== '鹿草') { kitTown = n; drawKits() } }))
-  }
-  setTimeout(() => { kitMap.invalidateSize(); kitMap.fitBounds(Object.values(TOWNS), { padding: [40, 40] }) }, 100)
-  drawKits()
-}
-$$('[data-town]').forEach((x) => (x.onclick = () => { kitTown = x.dataset.town; drawKits() }))
-
 /* ---------- SDG 成果（數字來自展示累積的模擬） ---------- */
 function drawSdg () {
   const nSensor = KEYS.length * 4, hand = Math.round(STATS.handMin), alerts = records.filter((r) => r.level === 'alert').length
@@ -263,9 +217,68 @@ $('#qrDl').onclick = () => {
 }
 
 onModal = (id) => {
-  if (id === 'kits') openKits()
-  if (id === 'sdg') drawSdg()
   if (id === 'qr') { if (/^https?:/.test(location.href)) $('#qrUrl').value = location.href; drawQr($('#qrUrl').value.trim()) }
 }
-setInterval(() => { if (cur && !$('#sdg').hidden) drawSdg() }, 2000)
-drawIrr(); refreshSpot()
+setInterval(() => { if (!$('#blocks').hidden) drawSdg() }, 2000)
+
+/* ---------- 出發前自動安全檢查、擋住時的說明 ---------- */
+async function preflight (resumeCase) {
+  const d = +$('#fence').value
+  const steps = [
+    [`電子圍籬已設定（離田邊 ${d} 公尺）`, 500, () => ''],
+    ['機器人鏡頭巡視：田裡沒有人和動物', 1400, () => (!resumeCase && (intruder?._map || BOTS[cur.key].issues.some((i) => i.moving))) ? '偵測到有人或動物在田裡，不能出發' : ''],
+    ['天氣：風速和降雨', 700, () => (mk === 'drone' && sprayBlock() ? 'warn:' + sprayBlock() + '。實際今天不會起飛，這次只是路線模擬' : '')],
+    ['網路與緊急停止按鈕正常（模擬）', 600, () => ''],
+    ['GPS 定位正常（模擬）', 600, () => ''],
+  ]
+  const ul = $('#checks'); ul.innerHTML = steps.map(([t]) => `<li class="wait">${t}</li>`).join('')
+  for (let i = 0; i < steps.length; i++) {
+    await nap(steps[i][1])
+    const res = steps[i][2](), li = ul.children[i]
+    if (res.startsWith('warn:')) { li.className = 'warn'; li.textContent += `　⚠ ${res.slice(5)}` }
+    else if (res) { li.className = 'no'; li.textContent = res; toast(res); $('#jobState').textContent = res + '。'; return false }
+    else li.className = 'ok'
+  }
+  return true
+}
+async function launch () {
+  if (preBusy || blocker()) throw new Error('coop-stop')
+  preBusy = true; checks()
+  const paused = !!job?.paused, ok = await preflight(paused)
+  preBusy = false
+  if (!ok) { checks(); throw new Error('coop-stop') }
+  $('#clear').checked = true
+  if (paused) resume(); else start()
+  checks()
+}
+$('#go').onclick = async () => {
+  if (preBusy) return
+  const b = blocker()
+  if (b) { toast(b); $('#blockCard').classList.add('shake'); setTimeout(() => $('#blockCard').classList.remove('shake'), 600); return }
+  try { await launch() } catch (e) { if (e.message !== 'coop-stop') throw e }
+}
+const _checks = checks
+checks = function () { _checks(); uiJob() }
+function uiJob () {
+  if (!cur) return
+  const k = cur.key, s = blocker(), box = $('#blockCard')
+  $('#rangeBox').dataset.m = mk === 'drone' ? 'drone' : 'other'
+  box.hidden = !s
+  if (!s) return
+  const btn = []
+  let text = s
+  if (mk === 'tractor') { text = `這塊田現在是${cur.name}（${STAGES[k][stageOf(k)][0]}），整地會把作物毀掉，所以鐵牛不會出發。`; btn.push(['demo', '改成演示：假設這塊田已收成，來試整地']); if (k !== 'rice') btn.push(['rice', '改去已收割的稻田']) }
+  if (mk === 'drone') btn.push(demoFallow[k] ? ['real', '回到真實狀態（田裡有作物）'] : ['corn', '改去玉米田（真的有作物）'])
+  if (mk === 'planter') btn.push(['till', '先去整地'])
+  $('#blockText').textContent = text
+  $('#blockBtns').innerHTML = btn.map(([a, t]) => `<button data-bk="${a}">${t}</button>`).join('')
+  $$('#blockBtns [data-bk]').forEach((x) => (x.onclick = () => {
+    const a = x.dataset.bk
+    if (a === 'demo') { demoFallow[k] = true; record(k, '演示情境：假設這塊田已收成', '只為了示範整地，不代表真實狀態。', 'info'); drawToday(); drawSense(); plan() }
+    if (a === 'real') { delete demoFallow[k]; machines(true); drawToday(); drawSense(); plan() }
+    if (a === 'rice') select('rice')
+    if (a === 'corn') select('corn')
+    if (a === 'till') machine('tractor')
+  }))
+}
+drawIrr(); refreshSpot(); uiJob()

@@ -39,7 +39,7 @@ const STAGES = {
 const PLANTED = { rice: '2026-07-28', corn: '2026-10-12', melon: '2026-10-05', watermelon: '2026-10-25', okra: '2026-08-20' }
 const ageOf = (k) => Math.floor((Date.now() - new Date(PLANTED[k] + 'T00:00')) / 864e5)
 const stageOf = (k) => STAGES[k].reduce((s, [, d], i) => (ageOf(k) >= d ? i : s), 0)
-const fallow = (k) => k === 'rice' && STAGES.rice[stageOf('rice')][0] === '收割後整地'
+const fallow = (k) => !!demoFallow[k] || (k === 'rice' && STAGES.rice[stageOf('rice')][0] === '收割後整地')
 const WHO = { R: '機器人', S: '系統自動', F: '長輩／家人', C: '收購商' }
 const ISSUES = {
   rice: [['福壽螺', '降低水深到 1–2 公分，撿螺和卵塊，進水口加網。'], ['葉子被咬', '到現場看是稻縱捲葉蟲還是螺害，先拍照問農改場。'], ['鳥群吃穀', '檢查鳥網和驅鳥設施。']],
@@ -96,7 +96,7 @@ KEYS.forEach((k, n) => {
   Object.assign(c, STAGES[k][stageOf(k)][2]) // 系統依天數自己判斷階段，帶入適宜範圍
 })
 const bot = () => BOTS[cur.key]
-const rate = () => +$('#rspeed').value
+const rate = () => speedNow()
 
 /* ---------- 紀錄：哪一塊田、什麼事、幾月幾日幾點幾分 ---------- */
 function record (k, what, advice, level = 'info', pos) {
@@ -262,7 +262,7 @@ function drawToday () {
   if (!cur) return
   const k = cur.key, si = stageOf(k), w = wx?.[k], open = records.filter((r) => r.k === k && r.level === 'alert' && !r.done)
   const verb = k === 'rice' ? '插秧' : k === 'corn' || k === 'okra' ? '播種' : '定植'
-  $('#stageBox').innerHTML = `<b>${STAGES[k][si][0]}</b><span>系統自己判斷：${verb}日 ${PLANTED[k].slice(5).replace('-', '/')}（模擬紀錄），今天第 ${ageOf(k)} 天</span><ol>${STAGES[k].map(([n], i) => `<li class="${i < si ? 'past' : i === si ? 'now' : ''}">${n}</li>`).join('')}</ol>`
+  $('#stageBox').innerHTML = `<b>${demoFallow[k] && !STAGES[k].some((x) => x[0] === '收割後整地') ? '演示：假設已收成，整地中' : STAGES[k][si][0]}</b><span>系統自己判斷：${verb}日 ${PLANTED[k].slice(5).replace('-', '/')}（模擬紀錄），今天第 ${ageOf(k)} 天</span><ol>${STAGES[k].map(([n], i) => `<li class="${i < si ? 'past' : i === si ? 'now' : ''}">${n}</li>`).join('')}</ol>`
   const [info, say] = brain(k)
   $('#brain').innerHTML = info; $('#brainSay').textContent = say
   const warn = w ? warnings(w) : []
@@ -402,7 +402,7 @@ function step (now) {
     const i = b.issues.find((x) => dist(x.p, b.pos) <= x.range)
     if (i) found(k, b, i)
     if (valves[k]) {
-      const bst = IRR[k] ? irrBoost() : 1
+      const bst = 1
       WATER[k].min += dt / 60 * bst
       sim[k] = (sim[k] || 0) + dt / 60 / (k === 'rice' ? 10 : 5) * bst // 模擬：進水後慢慢上升
       if (k === 'rice') wl.rice = { v: +sim.rice.toFixed(1), t: '模擬感測' }

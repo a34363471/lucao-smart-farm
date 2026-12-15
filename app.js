@@ -61,6 +61,7 @@ const bearing = ([x, y], [a, b]) => (Math.atan2(a - x, b - y) * 180 / Math.PI + 
 /* ---------- 地圖 ---------- */
 const map = L.map('map', { zoomSnap: 0.25 })
 L.tileLayer('https://wmts.nlsc.gov.tw/wmts/PHOTO2/default/GoogleMapsCompatible/{z}/{y}/{x}', { maxZoom: 20, maxNativeZoom: 19, attribution: '空照圖 © 內政部國土測繪中心' }).addTo(map)
+L.control.scale({ imperial: false, position: 'bottomright' }).addTo(map)
 const overviewPad = () => ({ paddingTopLeft: [innerWidth > 860 ? 380 : 30, 70], paddingBottomRight: [60, 60] })
 const allBounds = L.latLngBounds(KEYS.flatMap((k) => CROPS[k].poly))
 map.fitBounds(allBounds, overviewPad())
@@ -70,7 +71,7 @@ KEYS.forEach((k) => {
   c.m2 = areaM(c.poly.map((p) => toM(L.latLng(p))))
   c.layer = L.polygon(c.poly, { color: '#fff', weight: 2, fillColor: '#ffd35c', fillOpacity: 0.08 }).addTo(map)
   c.layer.bindTooltip(`<b>${c.name}</b><br>${c.village}・${jiaText(c.m2)}`, { permanent: true, direction: 'center', className: 'flabel' })
-  c.layer.on('click', (e) => { L.DomEvent.stop(e); if (cur === c) goTo(e.latlng); else select(k) })
+  c.layer.on('click', (e) => { L.DomEvent.stop(e); if (cur === c) (spotPicking() ? pickSpot(e.latlng) : goTo(e.latlng)); else select(k) })
   c.pts = c.road.map((p) => L.latLng(p))
 })
 
@@ -96,8 +97,26 @@ function thumb (c) { // 這塊田的實際形狀
 
 /* ---------- 選田 ---------- */
 let cur = null, mk = 'drone', job = null, demo = 0, curFence = null
-const tilled = {}
-let spotOn = () => false, spotBox = (f) => f, spotReset = () => {}, onModal = () => {}
+const tilled = {}, demoFallow = {}
+let preBusy = false
+let spotOn = () => false, spotBox = (f) => f, spotReset = () => {}, onModal = () => {}, spotPicking = () => false, pickSpot = () => {}
+const speedNow = () => +($('#speedbar [aria-pressed=true]')?.dataset.sp || 1)
+function setSpeed (v) {
+  $$('#speedbar [data-sp]').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.sp === v))
+  $('#speedNote').textContent = v === 1 ? '照真實速度走' : `快轉中：現實 1 秒 ≈ 實際 ${v >= 60 ? v / 60 + ' 分鐘' : v + ' 秒'}`
+  if (cur && !job) plan()
+}
+$$('#speedbar [data-sp]').forEach((b) => (b.onclick = () => setSpeed(+b.dataset.sp)))
+function dimsText (c) {
+  const P = c.poly.map((p) => toM(L.latLng(p))); let best = null
+  P.forEach(([x, y], i) => {
+    const [a, b] = P[(i + 1) % P.length], ang = Math.atan2(b - y, a - x), co = Math.cos(ang), si = Math.sin(ang)
+    const us = P.map(([px, py]) => (px - x) * co + (py - y) * si), vs = P.map(([px, py]) => -(px - x) * si + (py - y) * co)
+    const w = Math.max(...us) - Math.min(...us), h = Math.max(...vs) - Math.min(...vs)
+    if (!best || w * h < best[0]) best = [w * h, w, h]
+  })
+  return `約 ${Math.round(Math.max(best[1], best[2]))} × ${Math.round(Math.min(best[1], best[2]))} 公尺`
+}
 const valves = {}, wl = load('lc3-water', {})
 function hint (t, alarm) { const h = $('#hint'); h.hidden = !t; h.textContent = t || ''; h.classList.toggle('alarm', !!alarm) }
 let toastT
@@ -115,7 +134,7 @@ function select (k, fly = true) {
   $('#cArea').textContent = jiaText(c.m2)
   if (changed) {
     spotReset(); painted.clearLayers(); preview.clearLayers(); veh?.remove(); $('#prog').style.width = '0'; $('#jobState').textContent = '尚未派遣。'
-    machines(); showRobot()
+    machines(true); showRobot()
     $('#clear').checked = false
   }
   drawSense()
@@ -238,8 +257,8 @@ function blocker (m = mk) {
   if (m === 'planter') return tilled[cur.key] ? '' : '要先整地完成才能插秧'
   return fallow(cur.key) ? '' : '田裡還有作物，整地會把作物毀掉'
 }
-function machines () {
-  if (!cur.machines.includes(mk) || blocker()) mk = cur.machines.find((m) => !blocker(m)) || 'drone'
+function machines (auto) {
+  if (!cur.machines.includes(mk) || (auto && blocker())) mk = cur.machines.find((m) => !blocker(m)) || 'drone'
   $('#machines').innerHTML = cur.machines.map((k) => `<button data-m="${k}" role="radio" aria-checked="${k === mk}">${MACHINES[k].label}</button>`).join('')
   $$('[data-m]').forEach((b) => (b.onclick = () => machine(b.dataset.m)))
   compare()
@@ -319,10 +338,12 @@ function plan () {
   L.polygon(fence.map(toLL), { color: '#ff5b45', weight: 2.5, dashArray: '8 6', fill: false, interactive: false }).addTo(preview)
   L.polyline(path.legs.flatMap((l) => [toLL(l.a), toLL(l.b)]), { color: '#fff', weight: 1.2, dashArray: '3 7', opacity: 0.8, interactive: false }).addTo(preview)
   const min = path.len / m.speed / 60
-  const rows = [['作業面積', jiaText(path.m2)], ['來回趟數', `${path.n} 趟`], ['預估時間', min < 1 ? '不到 1 分鐘' : `${min.toFixed(0)} 分鐘`]]
+  const rows = [['作業面積', jiaText(path.m2)], ['來回趟數', `${path.n} 趟`], ['預估實際時間', min < 1 ? '不到 1 分鐘' : `${min.toFixed(0)} 分鐘`]]
   if (mk === 'drone') rows.push(['藥液（每甲 12 公升）', `${(path.m2 / JIA * 12).toFixed(1)} 公升`], ['背噴霧器約需', `${(path.m2 / (1.5 * 0.5) / 60).toFixed(0)} 分鐘`], ['人需進田', '不用'])
   else rows.push(['移動距離', `${Math.round(path.len)} 公尺`], ['作業寬度', `${m.swath} 公尺`], ['圍籬外行駛', '禁止'])
   if (mk === 'drone' && spotOn()) rows.push(['比整塊田少噴', jiaText(Math.max(0, cur.m2 - path.m2))])
+  if (speedNow() > 1) rows.splice(3, 0, ['快轉後只要', (min / speedNow() < 1 ? `約 ${Math.max(1, Math.round(min * 60 / speedNow()))} 秒` : `${(min / speedNow()).toFixed(1)} 分鐘`)])
+  rows.unshift(['這塊田大小', dimsText(cur)])
   $('#plan').innerHTML = rows.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')
   checks()
 }
@@ -335,8 +356,8 @@ function checks () {
     if (cur.key === 'melon') list.push([false, '洋香瓜若蓋著棚膜，須掀棚後才能噴'])
   }
   $('#checks').innerHTML = list.map(([ok, t]) => `<li class="${ok ? '' : 'no'}">${t}</li>`).join('')
-  $('#go').textContent = job?.paused ? '確認安全，繼續作業' : `派${MACHINES[mk].label}`
-  $('#go').disabled = !$('#clear').checked || (!!job && !job.paused) || (!job && !!stop)
+  $('#go').textContent = job?.paused ? '人和動物已離開，確認後繼續' : `派${MACHINES[mk].label}`
+  $('#go').disabled = (!!job && !job.paused) || preBusy
 }
 $('#clear').onchange = checks
 
@@ -368,7 +389,7 @@ function tick (now) {
   if (!job || job.paused) return
   const dt = Math.min(0.25, Math.max(0, (now - job.last) / 1000)); job.last = now
   const m = MACHINES[mk]
-  let step = dt * m.speed * +$('#rate').value
+  let step = dt * m.speed * speedNow()
   while (step > 0 && job.i < job.legs.length) {
     const leg = job.legs[job.i], head = Math.round(bearing(leg.a, leg.b))
     if (head !== job.head) { job.head = head; veh.setIcon(vehIcon(head)) }
@@ -395,7 +416,7 @@ function halt (why) {
   if (!job || job.paused) return
   job.paused = true; veh.getElement()?.querySelector('.veh')?.classList.add('idle')
   $('#clear').checked = false; checks()
-  $('#jobState').textContent = `已自動停止：${why}。確認安全並重新打勾後才能繼續。`
+  $('#jobState').textContent = `已自動停止：${why}。人和動物離開、確認安全後，按「確認後繼續」才會動。`
   hint(`緊急停止：${why}`, true); $('#rvState').textContent = '警示中'; log(`${job.c.name}田作業緊急停止：${why}`)
 }
 function resume () {
@@ -421,12 +442,12 @@ $('#estop').onclick = () => (job?.paused ? finish(false) : halt('使用者按下
 $$('[data-sim]').forEach((b) => (b.onclick = () => {
   const kind = b.dataset.sim
   intruder?.remove()
-  if (kind !== 'gps') {
+  if (kind === 'person' || kind === 'animal') {
     const mid = job && veh ? veh.getLatLng() : cur.layer.getBounds().getCenter()
     intruder = L.marker([mid.lat + 0.00012, mid.lng + 0.00012], { icon: L.divIcon({ className: 'intruder', iconSize: [30, 30], html: kind === 'person' ? '人' : '犬' }) }).addTo(map)
     setTimeout(() => { if (!job?.paused) intruder?.remove() }, 8000)
   }
-  const why = { person: '偵測到有人走進田裡', animal: '偵測到動物闖入', gps: '定位訊號中斷' }[kind]
+  const why = { person: '偵測到有人走進田裡', animal: '偵測到動物闖入', gps: '定位訊號中斷', comm: '網路斷線，失去遠端監控', tilt: '偵測到車身傾斜，怕翻車', fence: 'GPS 顯示快要超出電子圍籬' }[kind]
   if (job) halt(why); else { hint(`警示：${why}`, true); setTimeout(() => hint(), 3500); log(`${cur.name}田警示：${why}`) }
 }))
 
@@ -486,33 +507,39 @@ $$('[data-e]').forEach((b) => (b.onclick = () => {
 /* ---------- 上台展示 ---------- */
 const say = (t) => { $('#caption').hidden = !t; $('#caption').textContent = t || '' }
 const sleep = (s, id) => new Promise((ok, no) => setTimeout(() => (id === demo ? ok() : no(new Error('stop'))), s * 1000))
-function reset () { finish(false); stopPatrol(); modal(); big(false); hint(); $('#elderview').hidden = true }
-function endDemo () { demo = 0; say(); $('#demo').textContent = '開始上台展示' }
+function reset () { finish(false); stopPatrol(); modal(); big(false); hint(); $('#elderview').hidden = true; setSpeed(1) }
+function endDemo () { demo = 0; say(); $('#demo').textContent = '開始上台展示'; setSpeed(1) }
 $('#demo').onclick = async () => {
   if (demo) { endDemo(); reset(); return }
   const id = (demo = Date.now()); $('#demo').textContent = '結束展示'
-  const dispatch = async (k, m) => { select(k); tab('job'); machine(m); if (m === 'drone') { refreshSpot(); if (!$('#spotSpot').disabled) { $('#spotSpot').checked = true; plan() } } await sleep(2.5, id); $('#clear').checked = true; checks(); start() }
+  const dispatch = async (k, m) => {
+    select(k); tab('job'); machine(m)
+    if (m === 'drone') { spotMode = 'robot'; refreshSpot(); plan() }
+    await sleep(2, id); $('#go').click()
+    while (!job) await sleep(0.5, id)
+  }
   try {
-    reset(); $('#rate').value = '30'; tab('sense'); preview.clearLayers(); map.flyToBounds(allBounds, overviewPad())
+    reset(); tab('today'); preview.clearLayers(); map.flyToBounds(allBounds, overviewPad())
     say('老人家想顧田，只是不想再那麼辛苦。所以，讓農田來到他面前。'); await sleep(7, id)
-    say(''); modal('farm3d'); await sleep(11, id); modal()
-    say('這不是把作物種在一起。鹿草的田分散在各村，我們一塊一塊管理。'); await sleep(7, id)
+    say(''); openBlocks('d3'); await sleep(10, id); modal()
+    say('鹿草的田分散在各村，我們一塊一塊管理。'); await sleep(5, id)
     for (const [k, t] of [['rice', '光潭村的稻田：二期稻收完了，系統知道現在是整地期。'], ['corn', '碧潭村的玉米：播種兩個月，正在抽穗，最怕缺水。'], ['melon', '碧潭村的洋香瓜：快採收，水分要穩。'], ['watermelon', '光潭村的西瓜：開花著果。'], ['okra', '下潭村的秋葵：採收期，每天清晨要採。']]) {
-      select(k); tab('today'); say(t); await sleep(6, id)
+      select(k); tab('today'); say(t); await sleep(5, id)
     }
-    select('rice'); tab('sense'); say('每個數字是哪一根感測桿量的、裝在哪裡，都查得到。'); await sleep(8, id)
-    select('corn'); tab('patrol'); $('#rspeed').value = '5'; place(ISSUES.corn[0][0], ISSUES.corn[0][1], false)
-    say('機器人每天自己巡田，不用人叫。'); await sleep(9, id)
+    select('rice'); tab('sense'); say('每個數字是哪一根感測桿量的、裝在哪裡，都查得到。'); await sleep(7, id)
+    select('corn'); tab('patrol'); setSpeed(10); place(ISSUES.corn[0][0], ISSUES.corn[0][1], false)
+    say('機器人照真實速度慢慢巡田，現在快轉 10 倍給你看。'); await sleep(8, id)
     say('發現秋行軍蟲，自動記下哪塊田、幾點幾分、該怎麼處理。'); await sleep(7, id)
-    tab('sense'); $('#rspeed').value = '20'; $('#irrFast').value = '120'; sim.corn = 0; valve('corn', false, '展示重置'); drawSense()
-    say('農民在手機按一下，遠端灌溉 7 個步驟一步一步走。'); irrigate('corn'); await sleep(4, id); while (IRR.corn) await sleep(1, id)
-    say('傳統要背著藥桶下田。現在，無人機只噴機器人標記的那一小塊。'); $('#rate').value = '30'; await dispatch('corn', 'drone'); await sleep(8, id)
-    big(true); say('機器人在田邊監督，長輩在家就看得到。'); await sleep(7, id); big(false)
+    tab('sense'); sim.corn = 0; valve('corn', false, '展示重置'); drawSense()
+    say('農民在手機按一下，遠端灌溉 7 個步驟一步一步走。實際要一個多小時，這裡快轉。'); irrigate('corn'); await sleep(4, id); while (IRR.corn) await sleep(1, id)
+    setSpeed(60); say('傳統要背著藥桶下田。現在，無人機只噴機器人標記的那一小塊。'); await dispatch('corn', 'drone'); await sleep(6, id)
+    big(true); say('機器人在田邊監督，長輩在家就看得到。'); await sleep(6, id); big(false)
     while (job) await sleep(1, id)
-    say('收割完的稻田，鐵牛自己整地，但只能在紅色電子圍籬裡面。'); $('#rate').value = '30'; await dispatch('rice', 'tractor'); await sleep(7, id)
+    setSpeed(300); say('收割完的稻田，鐵牛自己整地，但只能在紅色電子圍籬裡面。'); await dispatch('rice', 'tractor'); await sleep(5, id)
     $('[data-sim=person]').click(); say('有人走進田裡，立刻自動停車。'); await sleep(6, id)
-    $('#clear').checked = true; resume(); say('確認安全之後，才會繼續。'); await sleep(6, id)
-    finish(false); tab('sense'); say(''); modal('system'); await sleep(9, id); modal()
+    $('#clear').checked = true; resume(); say('人離開、確認安全之後，才會繼續。'); await sleep(6, id)
+    finish(false); setSpeed(1); tab('sense'); say(''); openBlocks('est'); await sleep(2, id)
+    say('整套系統要準備什麼？幾分地要幾台、幾支，這裡算給你看。'); await sleep(9, id); modal()
     say('讓科技走進農田，讓長輩安心守護一輩子的土地。'); map.flyToBounds(allBounds, overviewPad()); await sleep(8, id)
     endDemo()
   } catch (e) { if (e.message !== 'stop') throw e }
