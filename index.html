@@ -35,10 +35,7 @@
       <button id="mAll">三村全覽</button>
       <button id="mField">回到這塊田</button>
     </div>
-    <div class="speedbar" id="speedbar" title="機器人和農機都照真實速度在走，要看快一點就按快轉">
-      <span>時間</span><button data-sp="1" aria-pressed="true">實際</button><button data-sp="10" aria-pressed="false">快轉 ×10</button><button data-sp="60" aria-pressed="false">×60</button><button data-sp="300" aria-pressed="false">×300</button>
-      <small id="speedNote">照真實速度走</small>
-    </div>
+    <div class="speedbar" id="speedbar" hidden><small id="speedNote"></small></div>
     <div class="legend"><span class="l1"></span>田區<span class="l2"></span>電子圍籬（農機不可超出）<span class="l3"></span>感測器（預定位置）</div>
     <div class="hint" id="hint" hidden></div>
     <figure class="robotview" id="rv">
@@ -69,6 +66,7 @@
     </nav>
 
     <section id="today" class="on">
+      <div class="nextbox" id="nextBox"></div>
       <p class="lead">系統自己判斷這塊田現在到哪個階段，今天誰要做什麼。</p>
       <div class="stagecard" id="stageBox"></div>
       <h3>機器人現在掌握的情報與決定</h3>
@@ -128,6 +126,7 @@
 
     <section id="job">
       <p class="lead">派無人機噴藥、鐵牛整地、插秧機插秧。全部都只能在紅色電子圍籬裡面，出發前會自動檢查安全。</p>
+      <p class="pickNote" id="pickNote" hidden></p>
       <div class="machines" id="machines" role="radiogroup" aria-label="作業機具"></div>
       <div class="blockcard" id="blockCard" hidden><p id="blockText"></p><div id="blockBtns"></div></div>
       <div class="rangebox" id="rangeBox">

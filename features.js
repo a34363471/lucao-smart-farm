@@ -46,8 +46,7 @@ async function irrigate (k = cur.key) {
   if (!rotationOk()) { irrState = { k, step: -1, note: '現在還沒輪到這區供水（水利會輪灌），先不放水。' }; return drawIrr() }
   IRR[k] = true
   const mins = Math.round((target - level(k)) / (k === 'rice' ? 0.1 : 0.2))
-  if (speedNow() < 300) setSpeed(300)
-  toast(`實際灌水約要 ${mins} 分鐘，已幫你快轉`)
+  setSpeed(300, `真實灌水約 ${mins} 分鐘，為了示範`)
   try {
     say(0, '收到你的指令。'); record(k, '遠端灌溉：農民手機按下灌溉按鈕', '', 'info'); speak('收到，開始澆水'); await nap(1100)
     say(1, '指令送出（這一步是模擬，沒有真的連到雲端）。'); await nap(1100)
@@ -58,7 +57,7 @@ async function irrigate (k = cur.key) {
     say(5, '感測值達到條件，自動關泵關閥。'); await nap(1100)
     say(6, `完成：現在 ${level(k).toFixed(1)}${unit}。`); record(k, `遠端灌溉完成：${k === 'rice' ? '水位' : '土壤含水'}到 ${level(k).toFixed(1)}${unit}`, '', 'info'); speak('澆水完成'); await nap(800)
     irrState.step = 7; if (cur.key === k) drawIrr()
-  } finally { IRR[k] = false; if (cur.key === k) drawIrr() }
+  } finally { IRR[k] = false; if (!coopRun && !demo) setSpeed(1); if (cur.key === k) drawIrr() }
 }
 $('#irr').onclick = () => irrigate()
 const _drawSense = drawSense
@@ -99,7 +98,7 @@ const _plan = plan
 plan = function () { if (cur) refreshSpot(); _plan() }
 $$('[data-rg]').forEach((x) => (x.onclick = () => { spotMode = x.dataset.rg; spotPt = null; painted.clearLayers(); veh?.remove(); plan() }))
 $('#spotSize').oninput = () => { painted.clearLayers(); veh?.remove(); plan() }
-$('#askRobot').onclick = () => { const [n, a] = ISSUES[cur.key][0]; tab('patrol'); setSpeed(Math.max(speedNow(), 60)); place(n, a, false); toast('機器人出發去找了，找到後回「農機作業」就會有標記') }
+$('#askRobot').onclick = () => { const [n, a] = ISSUES[cur.key][0]; tab('patrol'); place(n, a, false); toast('機器人出發去找了，找到後回「農機作業」就會有標記') }
 const _found = found
 found = function (k, b, i) { _found(k, b, i); showDetect(i.name); if (cur.key === k) refreshSpot() }
 function showDetect (name) {
@@ -137,7 +136,7 @@ async function coop () {
   const crop = !fallow(k)
   const list = crop ? ['地面機器人巡田，辨識病蟲害', '機器人標記位置', '無人機只噴標記的地方', '記錄處理結果，開始安全採收期'] : ['機器人巡田，確認沒有障礙和人', '鐵牛 GPS 自動整地', '插秧機自動插秧', '機器人接手每天巡田']
   try {
-    setSpeed(300)
+    setSpeed(300, '一鍵協同為了示範')
     if (crop) {
       drawCoop(list, 0, '機器人走在田埂上，找蟲害…'); tab('patrol')
       const [name, advice] = ISSUES[k][0]; place(name, advice, false)
@@ -156,7 +155,7 @@ async function coop () {
       drawCoop(list, 3, '插秧完成（一期作約 1–2 月插秧，這裡是模擬）。'); await nap(1500)
       drawCoop(list, 4, '機器人開始每天巡田。')
     }
-  } catch (e) { if (e.message !== 'coop-stop') throw e; drawCoop(list, -1, '協同任務已停止。') } finally { coopRun = false }
+  } catch (e) { if (e.message !== 'coop-stop') throw e; drawCoop(list, -1, '協同任務已停止。') } finally { coopRun = false; if (!demo) setSpeed(1) }
 }
 $('#coop').onclick = coop
 
@@ -282,3 +281,39 @@ function uiJob () {
   }))
 }
 drawIrr(); refreshSpot(); uiJob()
+
+/* ---------- 幫你選好：看這塊田現在的情況，直接把該做的事選好（像長輩模式一樣不用自己找） ---------- */
+const toGo = () => $('#go').scrollIntoView({ block: 'center', behavior: 'smooth' })
+function todoFor (k) {
+  const c = CROPS[k], out = [], w = wx?.[k]
+  const alert = records.find((x) => x.k === k && x.level === 'alert' && !x.done)
+  if (alert && c.machines.includes('drone') && !fallow(k)) out.push({ icon: '蟲', t: `機器人發現：${alert.what.replace('發現', '')}`, why: '無人機只要噴那一小塊，不用整塊田噴。', btn: '幫我選好：無人機噴那一小塊', m: 'drone', run: () => { tab('job'); machine('drone'); spotMode = 'robot'; plan(); toGo() } })
+  if (fallow(k)) {
+    if (!tilled[k]) out.push({ icon: '整', t: '田空著了，該整地', why: '收割後先把土翻鬆，下一期才好種。', btn: '幫我選好：鐵牛整地', m: 'tractor', run: () => { tab('job'); machine('tractor'); toGo() } })
+    else if (c.machines.includes('planter')) out.push({ icon: '插', t: '地整好了，可以插秧', why: '插秧機照直線插，間距一致。', btn: '幫我選好：插秧機', m: 'planter', run: () => { tab('job'); machine('planter'); toGo() } })
+  } else if (w) {
+    const v = level(k), [lo] = range(k)
+    if (v < lo && rain24(w) <= 5) out.push({ icon: '水', t: `${k === 'rice' ? '水位' : '土壤含水'}偏低（${v.toFixed(1)}${k === 'rice' ? ' 公分' : '%'}）`, why: '低於適合範圍，可以遠端澆水。', btn: '幫我澆水（遠端灌溉）', run: () => { tab('sense'); irrigate(k) } })
+  }
+  if (out.length < 2) out.push({ icon: '巡', t: '看看田裡有沒有問題', why: '機器人慢慢走一圈，發現問題會自己記下來。', btn: '派機器人巡田', run: () => { tab('patrol'); if (BOTS[k].mode === 'idle') $('#walk').click() } })
+  return out
+}
+function drawNext () {
+  if (!cur) return
+  const list = todoFor(cur.key)
+  $('#nextBox').innerHTML = '<b>現在建議這樣做（系統幫你選好了）</b>' + list.map((x, i) => `<div class="nx"><i>${x.icon}</i><div><strong>${x.t}</strong><span>${x.why}</span></div><button data-nx="${i}" class="primary">${x.btn}</button></div>`).join('')
+  $$('#nextBox [data-nx]').forEach((b) => (b.onclick = () => list[+b.dataset.nx].run()))
+}
+const _drawToday = drawToday
+drawToday = function () { _drawToday(); drawNext() }
+setInterval(() => { if ($('#today').classList.contains('on')) drawNext() }, 4000)
+const _tab = tab
+tab = function (t) {
+  _tab(t)
+  if (t === 'job' && !job && cur) {
+    const top = todoFor(cur.key).find((x) => x.m)
+    const n = $('#pickNote')
+    if (top) { machine(top.m); n.hidden = false; n.textContent = `系統幫你選好了：${top.t}，建議用「${MACHINES[top.m].label}」。` } else n.hidden = true
+  }
+}
+drawNext()

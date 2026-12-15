@@ -5,41 +5,41 @@ const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catc
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
 const W = 'https://thumb.wikimedia.org/wikipedia/commons/thumb/'
 
-/* ---------- 五塊田（村界以國土測繪中心查詢確認；田界照空照圖描繪） ---------- */
+/* ---------- 五塊田（村界以國土測繪中心查詢確認；田界照空照圖上看得到的田埂、水路、道路邊線描繪（2026-12 重描）） ---------- */
 const CROPS = {
   rice: {
     name: '稻米', village: '光潭村', soil: [30, 45], temp: [20, 33], machines: ['drone', 'planter', 'tractor'],
     photo: W + '7/7f/Taiwan_2009_HuaLien_Rice_Paddy_at_Foot_of_Mountain_FRD_6130_Book_Back_Cover.jpg/960px-Taiwan_2009_HuaLien_Rice_Paddy_at_Foot_of_Mountain_FRD_6130_Book_Back_Cover.jpg', credit: 'Fred Hsu，CC BY-SA 3.0（花蓮）',
     watch: ['田間水位：分蘖期保持淺水，收割前要排乾', '高濕又悶熱時注意稻熱病、飛蝨', '風大時不噴藥，避免飄到隔壁瓜田'],
-    poly: [[23.375187, 120.279101], [23.375015, 120.279388], [23.374281, 120.278948], [23.374422, 120.278658]],
+    poly: [[23.374422, 120.27866], [23.375218, 120.279091], [23.374997, 120.279423], [23.374213, 120.278975]],
     road: [[23.375646, 120.279114], [23.375187, 120.279812]],
   },
   corn: {
     name: '玉米', village: '碧潭村', soil: [22, 35], temp: [18, 32], machines: ['drone', 'tractor'],
     photo: W + 'b/b6/D%C3%BClmen%2C_Hausd%C3%BClmen%2C_Maisfeld_am_Sythener_Hellweg_--_2021_--_1835.jpg/960px-D%C3%BClmen%2C_Hausd%C3%BClmen%2C_Maisfeld_am_Sythener_Hellweg_--_2021_--_1835.jpg', credit: 'Dietmar Rabich，CC BY-SA 4.0',
     watch: ['抽穗吐絲期最怕缺水', '葉片背面與心葉注意秋行軍蟲啃食', '強風後巡一次，看有沒有倒伏'],
-    poly: [[23.386427, 120.295261], [23.386395, 120.295929], [23.385413, 120.295816], [23.385457, 120.295181]],
+    poly: [[23.386423, 120.295275], [23.386395, 120.295898], [23.385333, 120.295784], [23.385389, 120.295174]],
     road: [[23.385387, 120.294173], [23.386433, 120.294264], [23.386594, 120.295354]],
   },
   melon: {
     name: '洋香瓜', village: '碧潭村', soil: [18, 28], temp: [20, 32], machines: ['drone', 'tractor'],
     photo: W + '2/22/Cucumis_melo_34.jpg/960px-Cucumis_melo_34.jpg', credit: 'Wilfredo Rodríguez，CC0',
     watch: ['土壤忽乾忽濕容易裂果，用滴灌少量多次', '棚內悶熱要掀棚通風', '棚膜蓋著時無人機噴不到，要掀棚後或改人工'],
-    poly: [[23.387643, 120.29495], [23.387565, 120.295808], [23.386607, 120.295717], [23.386666, 120.294848]],
+    poly: [[23.38765, 120.294953], [23.387568, 120.295811], [23.386509, 120.295704], [23.386589, 120.294852]],
     road: [[23.387461, 120.294345], [23.386703, 120.294345], [23.386594, 120.295354]],
   },
   watermelon: {
     name: '西瓜', village: '光潭村', soil: [18, 30], temp: [21, 33], machines: ['drone', 'tractor'],
     photo: 'https://upload.wikimedia.org/wikipedia/commons/6/67/Greece_Plants%2C_trees%2C_fruit_and_veg_%2884466885%29.jpg', credit: 'Bryan Ledgard，CC BY 2.0',
     watch: ['著果期缺水果實長不大，近採收要控水提高甜度', '連續下雨注意蔓枯病與積水', '注意鳥類和野狗破壞果實'],
-    poly: [[23.374829, 120.279613], [23.374686, 120.279844], [23.374169, 120.279517], [23.374285, 120.279278]],
+    poly: [[23.374827, 120.279609], [23.374687, 120.279844], [23.373987, 120.279419], [23.374092, 120.279184]],
     road: [[23.374909, 120.280294], [23.374522, 120.28083]],
   },
   okra: {
     name: '秋葵', village: '下潭村', soil: [22, 35], temp: [22, 35], machines: ['drone', 'tractor'],
     photo: W + 'e/e7/Starr-090803-3594-Abelmoschus_esculentus-fruit-Wailuku-Maui_%2824340402934%29.jpg/960px-Starr-090803-3594-Abelmoschus_esculentus-fruit-Wailuku-Maui_%2824340402934%29.jpg', credit: 'Forest & Kim Starr，CC BY 3.0',
     watch: ['果莢長得快，盛產期每天都要巡、要採', '氣溫低於 20 度生長變慢', '注意蚜蟲、葉蟬'],
-    poly: [[23.376137, 120.291573], [23.376137, 120.291921], [23.375029, 120.291331], [23.375069, 120.290934]],
+    poly: [[23.375628, 120.291182], [23.375628, 120.291664], [23.375407, 120.291675], [23.375062, 120.29145], [23.374875, 120.291289], [23.374801, 120.291187]],
     road: [[23.377019, 120.2915], [23.375591, 120.290964], [23.374409, 120.290534]],
   },
 }
@@ -100,13 +100,16 @@ let cur = null, mk = 'drone', job = null, demo = 0, curFence = null
 const tilled = {}, demoFallow = {}
 let preBusy = false
 let spotOn = () => false, spotBox = (f) => f, spotReset = () => {}, onModal = () => {}, spotPicking = () => false, pickSpot = () => {}
-const speedNow = () => +($('#speedbar [aria-pressed=true]')?.dataset.sp || 1)
-function setSpeed (v) {
-  $$('#speedbar [data-sp]').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.sp === v))
-  $('#speedNote').textContent = v === 1 ? '照真實速度走' : `快轉中：現實 1 秒 ≈ 實際 ${v >= 60 ? v / 60 + ' 分鐘' : v + ' 秒'}`
+let simSpeed = 1
+const speedNow = () => simSpeed
+// 平常一律照真實速度；只有「展示／一鍵協同／遠端灌溉」為了等得下去才快轉，而且畫面上會明講
+function setSpeed (v, why) {
+  simSpeed = v
+  const b = $('#speedbar')
+  b.hidden = v === 1
+  $('#speedNote').textContent = v === 1 ? '' : `${why || '示範'}：快轉 ×${v}（實際要等 ${v}倍久）`
   if (cur && !job) plan()
 }
-$$('#speedbar [data-sp]').forEach((b) => (b.onclick = () => setSpeed(+b.dataset.sp)))
 function dimsText (c) {
   const P = c.poly.map((p) => toM(L.latLng(p))); let best = null
   P.forEach(([x, y], i) => {
@@ -342,7 +345,6 @@ function plan () {
   if (mk === 'drone') rows.push(['藥液（每甲 12 公升）', `${(path.m2 / JIA * 12).toFixed(1)} 公升`], ['背噴霧器約需', `${(path.m2 / (1.5 * 0.5) / 60).toFixed(0)} 分鐘`], ['人需進田', '不用'])
   else rows.push(['移動距離', `${Math.round(path.len)} 公尺`], ['作業寬度', `${m.swath} 公尺`], ['圍籬外行駛', '禁止'])
   if (mk === 'drone' && spotOn()) rows.push(['比整塊田少噴', jiaText(Math.max(0, cur.m2 - path.m2))])
-  if (speedNow() > 1) rows.splice(3, 0, ['快轉後只要', (min / speedNow() < 1 ? `約 ${Math.max(1, Math.round(min * 60 / speedNow()))} 秒` : `${(min / speedNow()).toFixed(1)} 分鐘`)])
   rows.unshift(['這塊田大小', dimsText(cur)])
   $('#plan').innerHTML = rows.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')
   checks()
@@ -527,15 +529,15 @@ $('#demo').onclick = async () => {
       select(k); tab('today'); say(t); await sleep(5, id)
     }
     select('rice'); tab('sense'); say('每個數字是哪一根感測桿量的、裝在哪裡，都查得到。'); await sleep(7, id)
-    select('corn'); tab('patrol'); setSpeed(10); place(ISSUES.corn[0][0], ISSUES.corn[0][1], false)
-    say('機器人照真實速度慢慢巡田，現在快轉 10 倍給你看。'); await sleep(8, id)
+    select('corn'); tab('patrol'); setSpeed(10, '上台展示為了節省時間'); place(ISSUES.corn[0][0], ISSUES.corn[0][1], false)
+    say('機器人平常照真實速度慢慢巡田（每秒 0.5 公尺），上台展示才快轉 10 倍。'); await sleep(8, id)
     say('發現秋行軍蟲，自動記下哪塊田、幾點幾分、該怎麼處理。'); await sleep(7, id)
     tab('sense'); sim.corn = 0; valve('corn', false, '展示重置'); drawSense()
     say('農民在手機按一下，遠端灌溉 7 個步驟一步一步走。實際要一個多小時，這裡快轉。'); irrigate('corn'); await sleep(4, id); while (IRR.corn) await sleep(1, id)
-    setSpeed(60); say('傳統要背著藥桶下田。現在，無人機只噴機器人標記的那一小塊。'); await dispatch('corn', 'drone'); await sleep(6, id)
+    setSpeed(60, '上台展示為了節省時間'); say('傳統要背著藥桶下田。現在，無人機只噴機器人標記的那一小塊。'); await dispatch('corn', 'drone'); await sleep(6, id)
     big(true); say('機器人在田邊監督，長輩在家就看得到。'); await sleep(6, id); big(false)
     while (job) await sleep(1, id)
-    setSpeed(300); say('收割完的稻田，鐵牛自己整地，但只能在紅色電子圍籬裡面。'); await dispatch('rice', 'tractor'); await sleep(5, id)
+    setSpeed(300, '上台展示為了節省時間'); say('收割完的稻田，鐵牛自己整地，但只能在紅色電子圍籬裡面。'); await dispatch('rice', 'tractor'); await sleep(5, id)
     $('[data-sim=person]').click(); say('有人走進田裡，立刻自動停車。'); await sleep(6, id)
     $('#clear').checked = true; resume(); say('人離開、確認安全之後，才會繼續。'); await sleep(6, id)
     finish(false); setSpeed(1); tab('sense'); say(''); openBlocks('est'); await sleep(2, id)
