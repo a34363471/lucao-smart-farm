@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>鹿草智慧農業系統</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;900&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19"/><path d="M20 32V15M20 22c-6 0-10-3-11-9 7 0 11 3 11 9zm0-4c0-6 4-9 11-9-1 6-5 9-11 9z"/></svg>
+    <div><h1>鹿草智慧農業系統</h1><small>讓科技走進農田，讓長輩安心守護一輩子的土地</small></div>
+  </div>
+  <div class="wx" id="wx"><div class="wxi"><small>正在讀取鹿草天氣…</small></div></div>
+  <div class="actions">
+    <div class="menu"><button id="menuBtn">簡報內容 ▾</button><div id="menuList" hidden>
+      <button data-open="featmap">功能對照表</button><button data-open="system">系統架構圖</button><button data-open="farm3d">3D 農場配置</button><button data-open="sdg">SDG 成果</button><button data-open="kits">推廣套件</button><button data-open="qr">掃描體驗（QR）</button>
+    </div></div>
+    <button id="voice" aria-pressed="false">語音提示：關</button>
+    <button id="elder">長輩模式</button>
+    <button id="full">全螢幕</button>
+    <button id="demo" class="primary">開始上台展示</button>
+  </div>
+</header>
+
+<div class="crops" id="crops" role="tablist" aria-label="作物田區"></div>
+
+<main>
+  <div class="stage">
+    <div id="map"></div>
+    <div class="maptools">
+      <button id="mAll">三村全覽</button>
+      <button id="mField">回到這塊田</button>
+    </div>
+    <div class="legend"><span class="l1"></span>田區<span class="l2"></span>電子圍籬（農機不可超出）<span class="l3"></span>感測器（預定位置）</div>
+    <div class="hint" id="hint" hidden></div>
+    <figure class="robotview" id="rv">
+      <figcaption>
+        <b><i class="dot"></i><span id="rvName">巡田機器人</span></b>
+        <span id="rvState">待命</span>
+        <button id="rvBig">放大</button>
+      </figcaption>
+      <div class="cams"><button data-cam="follow" aria-pressed="true">俯視跟隨</button><button data-cam="street">田邊 360 實景</button></div>
+      <div class="view"><div id="detect" hidden></div><div id="followwrap"><div id="follow"></div></div><iframe id="sv" title="田邊 360 實景" allowfullscreen hidden></iframe></div>
+      <small id="camNote"></small>
+    </figure>
+    <div class="caption" id="caption" hidden></div>
+  </div>
+
+  <aside>
+    <div class="cropcard">
+      <div id="cMap"></div>
+      <img id="cPhoto" alt="" hidden>
+      <div class="cc"><small id="cVillage"></small><h2 id="cName"></h2><b id="cArea"></b></div>
+      <span class="credit" id="cCredit"></span>
+    </div>
+    <nav role="tablist">
+      <button data-t="today" aria-selected="true">今天</button>
+      <button data-t="sense">感測灌溉</button>
+      <button data-t="job">智慧農機</button>
+      <button data-t="patrol">機器人<i id="badge" hidden></i></button>
+    </nav>
+
+    <section id="today" class="on">
+      <div class="stagecard" id="stageBox"></div>
+      <h3>機器人現在掌握的情報與決定</h3>
+      <dl class="plan four" id="brain"></dl>
+      <p class="say" id="brainSay"></p>
+      <h3>要注意</h3>
+      <ul class="warns" id="warns"></ul>
+      <h3>今天誰做什麼</h3>
+      <ul class="tasks" id="tasks"></ul>
+      <p class="fine">機器人和系統的工作時間到會自己做（目前是模擬排程）；需要用手做的事，通知家人處理。</p>
+      <div id="phiWrap">
+      <h3>安全採收期</h3>
+      <div class="advice" id="phi"></div>
+      <label class="stagebox">噴藥後幾天才能採（看藥瓶標示） <input type="number" id="phiDays" min="0" max="60" value="7"></label>
+      </div>
+    </section>
+
+    <section id="sense">
+      <div class="advice" id="advice"></div>
+      <div class="gauges" id="gauges"></div>
+      <h3>感測器在哪裡</h3>
+      <p class="status" id="snCount"></p>
+      <ul class="sensors" id="sensors"></ul>
+      <div id="waterBox">
+        <h3>水位（到田邊量，手動回報）</h3>
+        <div class="inline"><input type="number" id="wl" min="0" max="50" step="0.5" placeholder="公分"><button id="wlSave">回報</button></div>
+        <p class="status" id="wlState"></p>
+      </div>
+      <h3>遠端智慧灌溉 <i class="tag sim">模擬</i></h3>
+      <div class="remote">
+        <div class="phone"><small>農民手機</small><button id="irr" class="primary">按下灌溉按鈕</button></div>
+        <ol class="steps" id="irrSteps"></ol>
+      </div>
+      <p class="status" id="irrNote"></p>
+      <label class="slide">展示加速（實際灌水要很久） <select id="irrFast"><option value="1">實際速度</option><option value="30">30 倍</option><option value="120" selected>120 倍</option></select></label>
+      <p class="fine">手機、雲端、控制器、水泵都是模擬，沒有實體；水位或土壤含水的上升是模擬運算。</p>
+      <h3>灌溉：機器人看感測值決定</h3>
+      <p class="status" id="wstate"></p>
+      <label class="stagebox">放水方式 <select id="wmode"><option value="ask">先問我</option><option value="auto">機器人自動</option><option value="manual">只手動</option></select></label>
+      <label class="confirm"><input type="checkbox" id="supply" checked> 現在輪到這區供水（水利會輪灌）</label>
+      <div class="advice warnbg" id="ask" hidden><b>機器人建議放水</b><button id="yes" class="primary">同意放水</button></div>
+      <button id="valve" class="wide"></button>
+      <p class="fine">自動放水的保護：快下雨不放、沒輪到水不放、水夠了自動關、超過 90 分鐘自動關。水閥和水位感測是模擬。</p>
+      <h3>這個作物要盯什麼</h3>
+      <ul class="watch" id="watch"></ul>
+      <h3>過去與未來 24 小時土壤水分（虛線內是適宜範圍）</h3>
+      <svg class="chart" id="cSoil" viewBox="0 0 360 120"></svg>
+      <h3>未來 7 天降雨（公釐）</h3>
+      <svg class="chart" id="cRain" viewBox="0 0 360 120"></svg>
+      <p class="fine">土壤、氣象數值：Open-Meteo 氣象模型對該田位置的推估（CC BY 4.0），不是田裡的實體感測器。適宜範圍是參考值，實際使用前應向臺南區農業改良場確認。</p>
+    </section>
+
+    <section id="job">
+      <h3>傳統做法 → 智慧做法</h3>
+      <div class="compare">
+        <figure><img id="oldImg" alt="農民背噴霧器噴藥"><figcaption><b>傳統</b><span id="oldText"></span></figcaption></figure>
+        <figure><img id="newImg" alt=""><figcaption><b>智慧</b><span id="newText"></span></figcaption></figure>
+      </div>
+      <p class="credit2" id="cmpCredit"></p>
+      <div class="machines" id="machines" role="radiogroup" aria-label="作業機具"></div>
+      <label class="slide">作業範圍 <b id="rangeV">100%</b><input type="range" id="range" min="10" max="100" step="5" value="100"></label>
+      <label class="slide">電子圍籬：離田邊保留 <b id="fenceV">2 公尺</b><input type="range" id="fence" min="1" max="5" step="0.5" value="2"></label>
+      <div class="spot" id="spotBox"><b>無人機噴藥範圍</b>
+        <label><input type="radio" name="spot" id="spotAll" checked> 整塊田（依上面的作業範圍）</label>
+        <label><input type="radio" name="spot" id="spotSpot"> 只噴機器人標記的地方 <small id="spotNote"></small></label></div>
+      <dl class="plan" id="plan"></dl>
+      <h3>一鍵多機協同 <i class="tag sim">模擬</i></h3>
+      <button id="coop" class="wide primary">開始：機器人 → 無人機／農機</button>
+      <ol class="steps flat" id="coopSteps"></ol><p class="status" id="coopNote"></p>
+      <h3>派遣前安全檢查</h3>
+      <ul class="checks" id="checks"></ul>
+      <label class="confirm"><input type="checkbox" id="clear"> 我已從機器人畫面確認：田裡沒有人和動物</label>
+      <div class="run">
+        <button id="go" class="primary big"></button>
+        <button id="estop" class="stopbtn" disabled>緊急停止</button>
+        <select id="rate" aria-label="播放速度"><option value="1">實際速度</option><option value="10">10 倍速</option><option value="30" selected>30 倍速</option></select>
+      </div>
+      <div class="bar"><i id="prog"></i></div>
+      <p class="status" id="jobState">尚未派遣。</p>
+      <p class="fine" id="gps"></p>
+      <h3>考驗安全機制</h3>
+      <div class="inline3">
+        <button data-sim="person">有人走進田裡</button>
+        <button data-sim="animal">動物闖入</button>
+        <button data-sim="gps">定位訊號中斷</button>
+      </div>
+      <p class="fine">農機只在田區內自動行駛，上下道路一律由人駕駛或載運。作業畫面與突發狀況是模擬；實際噴藥需由合格操作人員依法規與農藥標示執行。</p>
+    </section>
+
+    <section id="patrol">
+      <div class="run"><button id="walk" class="primary big">開始巡田</button><button id="home">回充電</button>
+        <select id="rspeed" aria-label="機器人時間倍率"><option value="1">實際速度</option><option value="5">5 倍看</option><option value="20">20 倍看</option></select></div>
+      <dl class="plan" id="botInfo"></dl>
+      <p class="status">點這塊田裡任何地方，機器人就慢慢走過去；也可以用鍵盤方向鍵。水稻田只走田埂。</p>
+      <h3>定時自主巡田 <i class="tag sim">模擬</i></h3>
+      <div class="sched"><label><input type="checkbox" data-sch="06:30"> 06:30</label><label><input type="checkbox" data-sch="16:00"> 16:00</label><button id="schedNow">模擬：時間到</button></div>
+      <p class="status" id="schedNext"></p>
+      <h3>出考題給機器人（模擬狀況）</h3>
+      <div class="quiz" id="quiz"></div>
+      <p class="fine">按了只是把狀況放到田裡，要機器人走到附近才會發現並自己記錄。目前用距離模擬偵測，AI 影像辨識是下一階段。</p>
+      <h3>機器人的紀錄</h3>
+      <div class="logbar"><label class="confirm"><input type="checkbox" id="onlyThis"> 只看這塊田</label><span><button id="csv">匯出成表格</button> <button id="wipe">清除</button></span></div>
+      <ul class="records" id="records"></ul>
+      <h3>葉色檢查（上傳田間照片）</h3>
+      <input type="file" id="leaf" accept="image/*">
+      <div id="leafOut" class="leaf" hidden><canvas id="cv"></canvas><p id="leafText"></p></div>
+      <p class="fine">在這台電腦分析照片顏色，不上傳；偏黃太多會自動記一筆。</p>
+    </section>
+  </aside>
+</main>
+
+<div class="modal" id="farm3d" hidden>
+  <div class="sheet">
+    <header><h2>智慧農場 3D 配置概念</h2><button data-close>關閉</button></header>
+    <iframe title="鹿草智慧農場 3D 配置展示" data-src="https://sketchfab.com/models/dba9c2084d21486c9605fb4b4dda24f4/embed?autostart=1&ui_infos=0&ui_theme=dark" allow="autoplay; fullscreen; xr-spatial-tracking" allowfullscreen></iframe>
+    <p><b>這是「概念配置」，不是把五種作物真的種在一起。</b>它說明一套系統怎麼同時照顧不同作物：傳統農事的基礎不變，換成無人機、智慧農機和巡田機器人來做。實際的田分散在光潭、碧潭、下潭三村，各自感測、各自管理。（3D 模型：本組製作）</p>
+  </div>
+</div>
+<div class="modal" id="system" hidden>
+  <div class="sheet">
+    <header><h2>系統運作架構</h2><button data-close>關閉</button></header>
+    <div class="posters">
+      <img src="photos/poster-system.webp" alt="鹿草智慧農業系統運作架構圖">
+      <img src="photos/poster-map.webp" alt="嘉義縣鹿草鄉在地特色地圖">
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="featmap" hidden>
+  <div class="sheet">
+    <header><h2>簡報功能對照：每一句話，網站裡怎麼做</h2><button data-close>關閉</button></header>
+    <p class="legend2"><i class="tag real">真實運算</i> 真的在算　<i class="tag data">真實資料</i> 真的資料但不是田裡的感測器　<i class="tag sub">代替</i> 用別的真實東西代替　<i class="tag sim">模擬</i> 畫面模擬　<i class="tag future">規劃</i> 還沒做</p>
+    <div id="featTable"></div>
+  </div>
+</div>
+<div class="modal" id="sdg" hidden>
+  <div class="sheet">
+    <header><h2>SDGs 成果呼應</h2><button data-close>關閉</button></header>
+    <div class="sdgs">
+      <div class="s11"><h3>SDG 11 永續城鄉</h3><p>建立高齡友善農村環境，吸引青年返鄉技術合作。</p><ul id="sdg11"></ul></div>
+      <div class="s2"><h3>SDG 2 永續農業</h3><p>降低巡田體力負擔，提升高齡農民的小農生產力。</p><ul id="sdg2"></ul></div>
+      <div class="s9"><h3>SDG 9 產業創新</h3><p>建立 AI 與 IoT 智慧農務基礎設施，推動在地農產升級。</p><ul id="sdg9"></ul></div>
+    </div>
+    <p class="fine">下面的數字是你在這個網頁操作時累積的模擬結果（機器人走路、無人機噴藥都是模擬），不是真實田間成效。重新操作會繼續累積。</p>
+    <p class="sum">科技的本質不是要取代農民的豐富經驗，而是成為長輩最堅實的助手，讓鹿草的土地代代永續傳承。</p>
+  </div>
+</div>
+<div class="modal" id="kits" hidden>
+  <div class="sheet">
+    <header><h2>模組化套件推廣（規劃）</h2><button data-close>關閉</button></header>
+    <div class="kitgrid">
+      <div id="kitMap"></div>
+      <div>
+        <div class="towns"><button data-town="朴子">嘉義朴子</button><button data-town="義竹">嘉義義竹</button></div>
+        <div id="kitPick"></div>
+        <div class="kitlist" id="kitList"></div>
+      </div>
+    </div>
+    <p class="fine">這是推廣的規劃內容，還沒有實際裝設；地圖上的點只是鄉鎮的大概位置。清單內容就是這個網站裡已經在模擬的東西。</p>
+  </div>
+</div>
+<div class="modal" id="qr" hidden>
+  <div class="sheet narrow">
+    <header><h2>掃描體驗</h2><button data-close>關閉</button></header>
+    <p>把網站放上網路後，貼上網址，就會做出可以放進簡報第一頁的 QR code。</p>
+    <input id="qrUrl" class="urlin" placeholder="https://…" inputmode="url">
+    <div class="qrbox" id="qrOut"></div>
+    <p class="status" id="qrNote"></p>
+    <button id="qrDl" class="primary wide" disabled>下載 QR 圖片（PNG）</button>
+  </div>
+</div>
+<div class="elderview" id="elderview" hidden>
+  <p class="edate" id="eDate"></p>
+  <div class="ecrops" id="eCrops"></div>
+  <h2 id="eHead">正在看天氣…</h2>
+  <ul id="eList"></ul>
+  <div class="ebtns"><button data-e="patrol">幫我去看田</button><button data-e="water">幫我澆水</button><button data-e="job">派無人機噴藥</button><button data-e="speak">念給我聽</button><button data-e="close">回到地圖</button></div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="app.js"></script>
+<script src="robot.js"></script>
+<script src="features.js"></script>
+</body>
+</html>
