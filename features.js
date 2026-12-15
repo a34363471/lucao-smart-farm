@@ -46,7 +46,7 @@ async function irrigate (k = cur.key) {
   if (!rotationOk()) { irrState = { k, step: -1, note: '現在還沒輪到這區供水（水利會輪灌），先不放水。' }; return drawIrr() }
   IRR[k] = true
   const mins = Math.round((target - level(k)) / (k === 'rice' ? 0.1 : 0.2))
-  setSpeed(300, `真實灌水約 ${mins} 分鐘，為了示範`)
+  setSpeed(300, `${CROPS[k].name}田灌水中（真實約 ${mins} 分鐘），為了示範`)
   try {
     say(0, '收到你的指令。'); record(k, '遠端灌溉：農民手機按下灌溉按鈕', '', 'info'); speak('收到，開始澆水'); await nap(1100)
     say(1, '指令送出（這一步是模擬，沒有真的連到雲端）。'); await nap(1100)
@@ -188,7 +188,7 @@ drawSched()
 
 /* ---------- 長輩模式：選田、澆水、念給我聽 ---------- */
 $('#eCrops').innerHTML = KEYS.map((k) => `<button data-ec="${k}">${CROPS[k].name}</button>`).join('')
-$$('[data-ec]').forEach((x) => (x.onclick = () => { select(x.dataset.ec, false); $$('[data-ec]').forEach((y) => y.setAttribute('aria-pressed', y === x)) }))
+$$('[data-ec]').forEach((x) => (x.onclick = () => { select(x.dataset.ec); $$('[data-ec]').forEach((y) => y.setAttribute('aria-pressed', y.dataset.ec === cur.key)) }))
 $$('[data-ec]')[0].setAttribute('aria-pressed', true)
 
 /* ---------- SDG 成果（數字來自展示累積的模擬） ---------- */

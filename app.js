@@ -75,6 +75,27 @@ KEYS.forEach((k) => {
   c.pts = c.road.map((p) => L.latLng(p))
 })
 
+// 田名牌疊在一起時（像碧潭村的玉米和洋香瓜），上下推開
+function spreadLabels () {
+  const els = KEYS.map((k) => CROPS[k].layer.getTooltip()?.getElement()).filter(Boolean)
+  els.forEach((e) => (e.style.marginTop = '0px'))
+  const box = els.map((e) => ({ e, r: e.getBoundingClientRect(), dy: 0 })).sort((a, b) => a.r.top - b.r.top)
+  for (let i = 0; i < box.length; i++) {
+    for (let j = 0; j < i; j++) {
+      const a = box[j], b = box[i]
+      const aTop = a.r.top + a.dy, aBot = a.r.bottom + a.dy, bTop = b.r.top + b.dy, bBot = b.r.bottom + b.dy
+      const hit = a.r.left < b.r.right && b.r.left < a.r.right && bTop < aBot && aTop < bBot
+      if (hit) { const need = aBot - bTop + 4; a.dy -= need / 2; b.dy += need / 2 }
+    }
+  }
+  box.forEach(({ e, dy }) => (e.style.marginTop = `${Math.round(dy)}px`))
+}
+map.on('zoomend moveend', spreadLabels); setTimeout(spreadLabels, 300)
+
+// 組員把鹿草拍的照片放進 photos/ 之後，把檔名（不含 .jpg）加進這裡，網站才會去讀
+const LOCAL_PHOTOS = []
+const hasLocal = (name) => LOCAL_PHOTOS.includes(name)
+
 /* ---------- 田的畫面：鹿草現地空照圖；photos/稻米.jpg 之類的組員照片優先 ---------- */
 const cardMap = L.map('cMap', { zoomControl: false, attributionControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false, zoomSnap: 0.25 }).setView([23.375, 120.279], 17)
 L.tileLayer('https://wmts.nlsc.gov.tw/wmts/PHOTO2/default/GoogleMapsCompatible/{z}/{y}/{x}', { maxZoom: 20, maxNativeZoom: 19 }).addTo(cardMap)
@@ -86,7 +107,7 @@ function cardImage (c) {
   const img = $('#cPhoto'); img.hidden = true
   $('#cCredit').textContent = `這塊田的空照圖 © 內政部國土測繪中心`
   img.onload = () => { if (cur === c) { img.hidden = false; $('#cCredit').textContent = `本組在鹿草拍攝的${c.name}照片` } }
-  img.src = `photos/${c.name}.jpg`
+  if (hasLocal(c.name)) img.src = `photos/${c.name}.jpg`
 }
 function thumb (c) { // 這塊田的實際形狀
   const P = c.poly.map((p) => toM(L.latLng(p))), xs = P.map((p) => p[0]), ys = P.map((p) => p[1])
@@ -107,7 +128,7 @@ function setSpeed (v, why) {
   simSpeed = v
   const b = $('#speedbar')
   b.hidden = v === 1
-  $('#speedNote').textContent = v === 1 ? '' : `${why || '示範'}：快轉 ×${v}（實際要等 ${v}倍久）`
+  $('#speedNote').textContent = v === 1 ? '' : `${why || '示範'}：快轉 ×${v}（畫面 1 秒＝真實 ${v} 秒）`
   if (cur && !job) plan()
 }
 function dimsText (c) {
@@ -271,6 +292,7 @@ function machine (k) {
   mk = k; painted.clearLayers(); veh?.remove(); $('#prog').style.width = '0'; machines(); plan()
 }
 function swapLocal (img, name) {
+  if (!hasLocal(name)) return
   const test = new Image(), url = `photos/${name}.jpg`, want = mk
   test.onload = () => { if (mk === want) img.src = url }
   test.src = url
@@ -497,7 +519,7 @@ $$('[data-open]').forEach((b) => (b.onclick = () => modal(b.dataset.open)))
 $$('[data-close]').forEach((b) => (b.onclick = () => modal()))
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { modal(); $('#elderview').hidden = true } })
 $('#full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())
-$('#elder').onclick = () => { $('#eDate').textContent = new Date().toLocaleDateString('zh-TW', { month: 'long', day: 'numeric', weekday: 'long' }) + '　鹿草'; $('#elderview').hidden = false }
+$('#elder').onclick = () => { $$('[data-ec]').forEach((y) => y.setAttribute('aria-pressed', y.dataset.ec === cur.key)); $('#eDate').textContent = new Date().toLocaleDateString('zh-TW', { month: 'long', day: 'numeric', weekday: 'long' }) + '　鹿草'; $('#elderview').hidden = false }
 $$('[data-e]').forEach((b) => (b.onclick = () => {
   if (b.dataset.e === 'speak') return speakSummary()
   $('#elderview').hidden = true
