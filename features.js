@@ -21,7 +21,6 @@ $('#voice').onclick = () => {
   if (voiceOn) { speak('語音提示已開啟'); if (!zhVoice) toast('這台電腦找不到中文語音，聲音可能不是國語') } else speechSynthesis.cancel()
 }
 drawVoice()
-function speakSummary () { speak(`${$('#eHead').textContent}。${$$('#eList li').map((x) => x.textContent).join('。')}`, true) }
 
 /* ---------- 遠端智慧灌溉 7 步驟 ---------- */
 const IRR = {}
@@ -29,8 +28,8 @@ const IRR_STEPS = [['農民手機按下灌溉按鈕', '農民在手機按下按�
 let irrState = { k: null, step: -1, note: '' }
 function drawIrr () {
   const k = cur.key, on = irrState.k === k ? irrState.step : -1
-  $('#irrSteps').innerHTML = IRR_STEPS.map(([t, d], i) => `<li class="${i < on ? 'done' : i === on ? 'now' : ''}"><b>${i + 1}</b><span>${t}<small>${i === on || i < on ? d : ''}</small></span></li>`).join('')
-  $('#irrNote').textContent = irrState.k === k ? irrState.note : fallow(k) ? '收割後整地期，不需要灌溉。' : '按下按鈕，看 7 個步驟一步一步走。'
+  $('#irrSteps').innerHTML = IRR_STEPS.map(([t, d], i) => (k !== 'rice' && i === 4 ? ['土壤濕度到目標', '感測桿一直在量，土夠濕才進下一步'] : [t, d])).map(([t, d], i) => `<li class="${i < on ? 'done' : i === on ? 'now' : ''}"><b>${i + 1}</b><span>${t}<small>${i === on || i < on ? d : ''}</small></span></li>`).join('')
+  $('#irrNote').textContent = irrState.k === k ? irrState.note : fallow(k) ? '田裡現在沒有作物（整地期），不需要灌溉。' : '按下按鈕，看 7 個步驟一步一步走。'
   $('#irr').disabled = !!IRR[k] || fallow(k)
 }
 const nap = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -38,7 +37,7 @@ async function irrigate (k = cur.key) {
   if (IRR[k]) return
   const w = wx?.[k]
   if (!w) return toast('還沒讀到感測資料，請稍等')
-  if (fallow(k)) return toast('收割後整地期，不需要灌溉')
+  if (fallow(k)) return toast('田裡現在沒有作物，不需要灌溉')
   const [lo, hi] = range(k), target = (lo + hi) / 2, unit = k === 'rice' ? ' 公分' : '%'
   const say = (s, note) => { irrState = { k, step: s, note }; if (cur.key === k) drawIrr() }
   if (level(k) >= target) { irrState = { k, step: -1, note: `目前 ${level(k).toFixed(1)}${unit}，已經夠了（目標 ${target.toFixed(1)}${unit}），不需要澆水。` }; return drawIrr() }
@@ -186,15 +185,11 @@ setInterval(() => {
 }, 15000)
 drawSched()
 
-/* ---------- 長輩模式：選田、澆水、念給我聽 ---------- */
-$('#eCrops').innerHTML = KEYS.map((k) => `<button data-ec="${k}">${CROPS[k].name}</button>`).join('')
-$$('[data-ec]').forEach((x) => (x.onclick = () => { select(x.dataset.ec); $$('[data-ec]').forEach((y) => y.setAttribute('aria-pressed', y.dataset.ec === cur.key)) }))
-$$('[data-ec]')[0].setAttribute('aria-pressed', true)
 
 /* ---------- SDG 成果（數字來自展示累積的模擬） ---------- */
 function drawSdg () {
   const nSensor = KEYS.length * 4, hand = Math.round(STATS.handMin), alerts = records.filter((r) => r.level === 'alert').length
-  $('#sdg11').innerHTML = `<li>長輩模式：大字、大按鈕、語音</li><li>機器人代替人走了 <b>${Math.round(STATS.walked)}</b> 公尺（模擬）</li><li>朴子、義竹的套件規劃見「推廣套件」</li>`
+  $('#sdg11').innerHTML = `<li>主畫面大字、大按鈕、紅黃綠燈、語音念給你聽</li><li>機器人代替人走了 <b>${Math.round(STATS.walked)}</b> 公尺（模擬）</li><li>朴子、義竹的套件規劃見「推廣套件」</li>`
   $('#sdg2').innerHTML = `<li>無人機噴藥，背噴霧器要 <b>${hand}</b> 分鐘的量，人不用下田（模擬）</li><li>精準噴藥少噴了 <b>${jiaText(STATS.savedM2)}</b></li><li>機器人記下 <b>${alerts}</b> 件待處理或已處理異常</li>`
   $('#sdg9').innerHTML = `<li>五塊田共 <b>${nSensor}</b> 個感測／控制點（預定裝設）</li><li>五台巡田機器人、無人機、鐵牛、插秧機</li><li>紀錄 <b>${records.length}</b> 筆，可匯出表格</li>`
 }

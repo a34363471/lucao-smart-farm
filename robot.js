@@ -26,6 +26,7 @@ const STAGES = {
     ['膨大到採收', 50, { soil: [18, 24] }, [['06:00', '滴灌少量多次，避免裂果', 'S'], ['06:30', '巡田看白粉病和裂果', 'R'], ['08:00', '墊果、翻果', 'F'], ['15:00', '測甜度、聯絡出貨', 'F']]],
   ],
   watermelon: [
+    ['整地準備', -60, { soil: [15, 30] }, [['06:30', '巡田看土乾濕，鐵牛下不下得去', 'R'], ['08:00', '訂西瓜苗、準備銀黑膜', 'F'], ['09:00', '找代耕整地、作畦', 'F']]],
     ['定植', 0, { soil: [20, 30] }, [['06:00', '量土壤濕度', 'S'], ['06:30', '巡銀黑膜和幼苗', 'R'], ['08:00', '引蔓、除草', 'F']]],
     ['開花著果', 30, { soil: [20, 30] }, [['06:00', '量土壤濕度', 'S'], ['06:30', '巡田拍花和小果、看蔓枯病', 'R'], ['08:00', '人工授粉、選果留瓜', 'F']]],
     ['膨大到採收', 55, { soil: [15, 24] }, [['06:00', '控水', 'S'], ['06:30', '巡野狗和鳥啄', 'R'], ['08:00', '瓜下墊草、翻瓜', 'F']]],
@@ -33,13 +34,14 @@ const STAGES = {
   okra: [
     ['幼苗期', 0, { soil: [22, 33] }, [['06:00', '量土壤濕度', 'S'], ['06:30', '看蚜蟲', 'R'], ['08:00', '間苗、除草', 'F']]],
     ['採收期', 45, { soil: [24, 36] }, [['05:30', '巡田拍果莢，標出今天該採的位置', 'R'], ['06:00', '量土壤濕度', 'S'], ['06:30', '採果莢（太慢會老掉）', 'F'], ['09:00', '分級裝箱', 'F'], ['10:00', '收購車來收', 'C']]],
+    ['採收尾聲', 110, { soil: [24, 36] }, [['05:30', '巡田拍果莢，標出今天該採的位置', 'R'], ['06:00', '量土壤濕度', 'S'], ['08:00', '採果莢（天冷長得慢，量變少）', 'F'], ['10:00', '收購車來收', 'C'], ['15:00', '決定什麼時候拔株、換下一作', 'F']]],
   ],
 }
 // 播種／插秧／定植日：展示用的模擬紀錄（實際上線由農機或農民登記一次）
-const PLANTED = { rice: '2026-07-28', corn: '2026-10-12', melon: '2026-10-05', watermelon: '2026-10-25', okra: '2026-08-20' }
-const ageOf = (k) => Math.floor((Date.now() - new Date(PLANTED[k] + 'T00:00')) / 864e5)
+const PLANTED = { rice: '2026-07-28', corn: '2026-10-12', melon: '2026-10-05', watermelon: '2027-01-10', okra: '2026-08-20' }
+const ageOf = (k) => Math.floor((Date.now() - new Date(PLANTED[k] + 'T00:00')) / 864e5) // 負數＝還沒種
 const stageOf = (k) => STAGES[k].reduce((s, [, d], i) => (ageOf(k) >= d ? i : s), 0)
-const fallow = (k) => !!demoFallow[k] || (k === 'rice' && STAGES.rice[stageOf('rice')][0] === '收割後整地')
+const fallow = (k) => !!demoFallow[k] || ageOf(k) < 0 || (k === 'rice' && STAGES.rice[stageOf('rice')][0] === '收割後整地')
 const WHO = { R: '機器人', S: '系統自動', F: '長輩／家人', C: '收購商' }
 const ISSUES = {
   rice: [['福壽螺', '降低水深到 1–2 公分，撿螺和卵塊，進水口加網。'], ['葉子被咬', '到現場看是稻縱捲葉蟲還是螺害，先拍照問農改場。'], ['鳥群吃穀', '檢查鳥網和驅鳥設施。']],
@@ -96,6 +98,8 @@ KEYS.forEach((k, n) => {
   Object.assign(c, STAGES[k][stageOf(k)][2]) // 系統依天數自己判斷階段，帶入適宜範圍
 })
 const bot = () => BOTS[cur.key]
+let camKey = null
+const camBot = () => BOTS[camKey || cur.key]
 const rate = () => speedNow()
 
 /* ---------- 紀錄：哪一塊田、什麼事、幾月幾日幾點幾分 ---------- */
@@ -217,7 +221,7 @@ function decide (k) {
   const need = v < lo && r <= 5 && rotationOk()
   if (!need) { WATER[k].asked = false; return }
   if (mode === 'auto') valve(k, true, `機器人自動放水：${name} ${v.toFixed(1)}${unit}，低於 ${lo}${unit}，24 小時內雨量只有 ${r.toFixed(0)} 公釐`)
-  else if (mode === 'ask' && !WATER[k].asked) { WATER[k].asked = true; record(k, `建議放水（${name} ${v.toFixed(1)}${unit}）`, '等你在「感測灌溉」按同意。', 'info') }
+  else if (mode === 'ask' && !WATER[k].asked) { WATER[k].asked = true; record(k, `建議放水（${name} ${v.toFixed(1)}${unit}）`, '等你按「開始澆水」。', 'info') }
 }
 function valve (k, on, reason) {
   if (!!valves[k] === on) return
@@ -262,7 +266,7 @@ function drawToday () {
   if (!cur) return
   const k = cur.key, si = stageOf(k), w = wx?.[k], open = records.filter((r) => r.k === k && r.level === 'alert' && !r.done)
   const verb = k === 'rice' ? '插秧' : k === 'corn' || k === 'okra' ? '播種' : '定植'
-  $('#stageBox').innerHTML = `<b>${demoFallow[k] && !STAGES[k].some((x) => x[0] === '收割後整地') ? '演示：假設已收成，整地中' : STAGES[k][si][0]}</b><span>系統自己判斷：${verb}日 ${PLANTED[k].slice(5).replace('-', '/')}（模擬紀錄），今天第 ${ageOf(k)} 天</span><ol>${STAGES[k].map(([n], i) => `<li class="${i < si ? 'past' : i === si ? 'now' : ''}">${n}</li>`).join('')}</ol>`
+  $('#stageBox').innerHTML = `<b>${demoFallow[k] && !STAGES[k].some((x) => x[0] === '收割後整地') ? '演示：假設已收成，整地中' : STAGES[k][si][0]}</b><span>${ageOf(k) < 0 ? `預定${verb}日 ${PLANTED[k].slice(5).replace('-', '/')}，還有 ${-ageOf(k)} 天` : `${verb}日 ${PLANTED[k].slice(5).replace('-', '/')}（示範紀錄），今天第 ${ageOf(k)} 天`}</span><ol>${STAGES[k].map(([n], i) => `<li class="${i < si ? 'past' : i === si ? 'now' : ''}">${n}</li>`).join('')}</ol>`
   const [info, say] = brain(k)
   $('#brain').innerHTML = info; $('#brainSay').textContent = say
   const warn = w ? warnings(w) : []
@@ -270,7 +274,7 @@ function drawToday () {
   const left = phi[k] ? Math.ceil((phi[k].until - Date.now()) / 864e5) : 0
   $('#phiWrap').hidden = fallow(k)
   $('#phi').className = 'advice' + (left > 0 ? ' warnbg' : '')
-  $('#phi').innerHTML = left > 0 ? `<b>還有 ${left} 天不能採收</b>${esc(phi[k].t)} 噴過藥，安全採收期 ${phi[k].days} 天。` : '<b>可以採收</b>目前沒有還在安全採收期內的噴藥紀錄。'
+  $('#phi').innerHTML = left > 0 ? `<b>還有 ${left} 天不能採收</b>${esc(phi[k].t)} 噴過藥，安全採收期 ${phi[k].days} 天。` : (/採收/.test(STAGES[k][si][0]) ? '<b>可以採收</b>目前沒有還在安全採收期內的噴藥紀錄。' : '<b>目前沒有噴藥限制</b>還沒到採收的時候；噴藥後系統會自己算要等幾天。')
   const now = new Date().toTimeString().slice(0, 5)
   $('#tasks').innerHTML = STAGES[k][si][3].map(([t, what, who]) => {
     const auto = who === 'R' || who === 'S', due = now >= t
@@ -293,9 +297,9 @@ function sensors (k) {
   const air = w ? `${w.current.temperature_2m.toFixed(1)}°・濕度 ${w.current.relative_humidity_2m}%・風 ${w.current.wind_speed_10m.toFixed(1)} m/s` : '讀取中'
   const rice = k === 'rice'
   return [
-    ['土1', '土壤濕度＋土溫桿', In[0], at(In[0], '角'), soil, 'Open-Meteo 模型推估'],
-    ['土2', '土壤濕度＋土溫桿', In[2], at(In[2], '角'), soil, 'Open-Meteo 模型推估'],
-    ['氣', '氣象桿（溫濕度、風、雨量）', In[1], at(In[1], '角'), air, 'Open-Meteo 預報資料'],
+    ['土1', '土壤濕度＋土溫桿', In[0], at(In[0], '角'), soil, '區域天氣模型推估'],
+    ['土2', '土壤濕度＋土溫桿', In[2], at(In[2], '角'), soil, '區域天氣模型推估'],
+    ['氣', '氣象桿（溫濕度、風、雨量）', In[1], at(In[1], '角'), air, '氣象預報'],
     rice ? ['水', '水位計＋進水閘門', edge, at(edge, '側進水口'), fallow(k) ? '整地期，田裡沒放水' : `水位 ${sim.rice.toFixed(1)} 公分・閘門${valves[k] ? '開' : '關'}`, '模擬'] : ['閥', '滴灌電磁閥', edge, at(edge, '側水源'), valves[k] ? '開啟中' : '關閉', '模擬'],
   ]
 }
@@ -343,25 +347,25 @@ function setCamera (m) {
 $$('[data-cam]').forEach((x) => (x.onclick = () => setCamera(x.dataset.cam)))
 function street (force) {
   if (camera !== 'street' || (!force && performance.now() - svAt < 15000)) return
-  const b = bot(), at = toLL(b.pos)
+  const b = camBot(), at = toLL(b.pos)
   const p = b.c.pts.reduce((a, q) => (q.distanceTo(at) < a.distanceTo(at) ? q : a))
   const url = `https://maps.google.com/maps?layer=c&cbll=${p.lat},${p.lng}&cbp=12,${Math.round(bearing(toM(p), b.pos))},0,0,0&hl=zh-TW&output=svembed`
   if (url !== svUrl) { $('#sv').src = svUrl = url; svAt = performance.now() }
 }
 const MODE = { idle: '待命', patrol: '巡田中', goto: '前往指定位置', manual: '手動操作', return: '回充電中', charge: '充電中', watch: '監督農機' }
 function drawBot () {
+  const v = camBot()
+  $('#rvName').textContent = `${v.n} 號機器人・${v.c.name}田`
+  $('#rvState').textContent = MODE[v.mode]
   const b = bot()
-  $('#rvName').textContent = `${b.n} 號機器人・${b.c.name}田`
-  $('#rvState').textContent = MODE[b.mode]
   $('#walk').textContent = b.mode === 'patrol' ? '停止巡田' : '開始巡田'
   $('#walk').disabled = !!job
   const left = b.path.reduce((s, p, i) => s + dist(i ? b.path[i - 1] : b.pos, p), 0)
   $('#botInfo').innerHTML = [['電量（模擬）', `${Math.round(b.battery)}%`], ['走路速度', `${SPEED} 公尺／秒`], ['還要走', left > 0.5 ? `${Math.round(left)} 公尺・${Math.ceil(left / SPEED / 60)} 分` : '—']].map(([a, v]) => `<div><dt>${a}</dt><dd>${v}</dd></div>`).join('')
 }
 function showRobot () {
-  const b = bot()
   sensorList()
-  follow.setView(toLL(b.pos), 19.25, { animate: false })
+  follow.setView(toLL(camBot().pos), 19.25, { animate: false })
   drawBot(); drawIssuesButtons(); drawRecords(); drawToday(); drawWater(); street(true)
 }
 function drawIssuesButtons () {
@@ -394,7 +398,7 @@ function step (now) {
         b.rest = performance.now()
         if (b.mode === 'patrol') record(k, '巡田完成一圈', '', 'info')
         b.mode = b.mode === 'return' ? 'charge' : b.mode === 'watch' ? 'watch' : 'idle'
-        if (cur.key === k) { drawBot(); street(true) }
+        if (camBot() === b) { drawBot(); street(true) }
       }
     }
     if (b.mode === 'charge') { b.battery = Math.min(100, b.battery + dt / 54); if (b.battery >= 100) b.mode = 'idle' }
@@ -410,7 +414,7 @@ function step (now) {
   }
   if (cur && now - slow > 500) {
     slow = now
-    const b = bot(), p = toLL(b.pos)
+    const b = camBot(), p = toLL(b.pos)
     if (camera === 'follow') { follow.setView(p, follow.getZoom(), { animate: false }); followBot.setLatLng(p); followRing.setLatLng(p); $('#follow').style.transform = `translate(-50%,-50%) rotate(${-b.heading}deg)` }
     drawBot(); drawWater()
     KEYS.forEach(decide)

@@ -15,10 +15,11 @@ function groupsOf (list) {
   if (!list.length) return []
   if (estShare === 'field') return list.map((f) => [f])
   if (estShare === 'all') return [list]
+  // hire：機器請業者帶來，自己只顧巡田機器人和感測器（照村共用）
   const by = {}; list.forEach((f) => (by[f.village] ||= []).push(f)); return Object.values(by)
 }
 const countOf = (list, cap) => groupsOf(list).reduce((s, g) => s + Math.max(1, Math.ceil(g.reduce((a, f) => a + f.fen * FEN, 0) / cap)), 0)
-const shareText = () => ({ field: '每塊田各用一台', village: '同一個村的田共用', all: '全部共用，用車載運過去' }[estShare])
+const shareText = () => ({ field: '每塊田各用一台', village: '同一個村的田共用', all: '全部共用，用車載運過去', hire: '請代耕、代噴業者帶機器來，自己不用買' }[estShare])
 
 function estimate () {
   const F = estFields.filter((f) => f.fen > 0), n = F.length, vill = new Set(F.map((f) => f.village)).size
@@ -26,7 +27,8 @@ function estimate () {
   const soil = F.reduce((a, f) => a + Math.max(2, Math.ceil(f.fen / 3)), 0)
   const water = paddy.reduce((a, f) => a + Math.max(1, Math.ceil(f.fen / 5)), 0)
   const valves = F.reduce((a, f) => a + Math.max(1, Math.ceil(f.fen / 8)), 0)
-  const robots = countOf(F, CAP.robot), drones = countOf(F, CAP.drone), tractors = countOf(F, CAP.tractor), planters = countOf(paddy, CAP.planter)
+  const hire = estShare === 'hire'
+  const robots = countOf(F, CAP.robot), drones = hire ? 0 : countOf(F, CAP.drone), tractors = hire ? 0 : countOf(F, CAP.tractor), planters = hire ? 0 : countOf(paddy, CAP.planter)
   const machinesN = tractors + planters
   const maxFen = Math.max(0, ...F.map((f) => f.fen))
   const fillFen = 10 / 12 * 10
@@ -76,7 +78,7 @@ function estimate () {
 function drawEst () {
   const e = estimate()
   $('#estOut').innerHTML = e.n
-    ? `<div class="estsum"><b>${e.n} 塊田、共 ${e.total.toFixed(1)} 分（約 ${(e.total / 10).toFixed(2)} 甲）、${e.vill} 個村。</b>建議準備：感測桿 ${e.soil} 支、水位計 ${e.water} 支、閥門 ${e.valves} 個；巡田機器人 ${e.robots} 台、噴藥無人機 ${e.drones} 台、智慧鐵牛 ${e.tractors} 台、智慧插秧機 ${e.planters} 台。</div>`
+    ? `<div class="estsum"><b>${e.n} 塊田、共 ${e.total.toFixed(1)} 分（約 ${(e.total / 10).toFixed(2)} 甲）、${e.vill} 個村。</b>建議準備：感測桿 ${e.soil} 支、水位計 ${e.water} 支、閥門 ${e.valves} 個；巡田機器人 ${e.robots} 台、${estShare === 'hire' ? '無人機、鐵牛、插秧機不用買，請代噴、代耕業者帶來。' : `噴藥無人機 ${e.drones} 台、智慧鐵牛 ${e.tractors} 台、智慧插秧機 ${e.planters} 台。`}</div>`
       + e.groups.map((g) => `<h3>${g.t}</h3><table class="est"><tbody>${g.rows.map(([a, q, u, how]) => `<tr><td>${a}</td><td class="q">${q}${u ? ' ' + u : ''}</td><td class="how">${how}</td></tr>`).join('')}</tbody></table>`).join('')
       + '<p class="fine">這些是我們自己訂的估算規則（根據網站裡機器人走多快、農機一次能做多寬算出來），不是廠商規格，也沒有列價格。實際數量和價錢請向廠商和臺南區農業改良場確認。</p>'
     : '<p class="status">還沒有田，請先新增一塊。</p>'
@@ -133,7 +135,7 @@ const PARTS = [
     ['防雷、防水、防盜', '感測器、控制器、太陽能板常在戶外。', '設備箱。', '每個設備箱。', '防水等級至少 IP65（防塵、防噴水）；板子和電池要固定防盜。', null],
     ['備援電源和斷網保護', '停電、斷網時，系統不能亂動。', '控制器。', '每塊田。', '原則：失效就停（水閥關、農機停、無人機返航）。', null],
     ['農藥倉儲', '農藥要上鎖、分開放，不要和食物、飲水放一起。', '農機庫角落。', '1 個櫃子。', '小孩拿不到、不怕淋雨。', null],
-    ['通知（手機、簡訊、LINE）', '異常時叫人：動物闖入、水位不對、機器壞掉。', '網站。', '整套 1 個。', '長輩要看得懂：字大、一句話、有語音。', ['看長輩模式', () => { modal(); $('#elder').click() }]],
+    ['通知（手機、簡訊、LINE）', '異常時叫人：動物闖入、水位不對、機器壞掉。', '網站。', '整套 1 個。', '長輩要看得懂：字大、一句話、有語音。', ['看通知長什麼樣', () => { modal(); $('#bell').click() }]],
     ['維修、校正和教育訓練', '感測器要定期校正，零件會壞，人要學會用。', '人與制度。', '每年固定。', '先決定誰負責（年輕人、農會或廠商）。', null],
     ['保險和法規', '無人機和自動農機出事要有保險；農藥、飛行、農機改裝都有法規。', '人與制度。', '—', '請向民航、農業和監理的主管機關確認。', null],
   ]],

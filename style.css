@@ -376,3 +376,142 @@ details[open]>summary{border-bottom:1px solid var(--line);margin-bottom:8px}
 .nx div{display:flex;flex-direction:column}.nx strong{font-size:15.5px}.nx span{font-size:12.5px;color:var(--mute)}
 .nx button{grid-column:2;justify-self:start;font-size:15px;padding:8px 14px}
 .pickNote{background:#fff3d6;border-radius:8px;padding:6px 10px;font-size:13px;margin:6px 0}
+
+/* ===== 整合版主畫面：長輩和家人同一個畫面。字 16px 起、主要的字 18px 以上、按鈕 44px 以上 ===== */
+body{font-size:17px}
+.actions{gap:8px;align-items:center}
+.actions>button,.pop>button{font-size:17px;min-height:46px;padding:6px 14px;font-weight:700}
+.sayb{background:var(--mint);border-color:var(--green)}
+.pop{position:relative}
+.popbox{position:absolute;right:0;top:calc(100% + 6px);z-index:3000;background:#fff;border:2px solid var(--deep);border-radius:12px;box-shadow:0 10px 30px #0005;padding:8px;width:360px;max-height:70vh;overflow:auto;white-space:normal}
+.popbox[hidden]{display:none}
+.popbox.menu{width:270px;display:flex;flex-direction:column;gap:6px}
+.popbox.menu button{font-size:17px;min-height:48px;text-align:left}
+.popbox p{padding:8px;font-size:17px}
+.popbox .ni{display:flex;gap:8px;align-items:center;width:100%;text-align:left;margin-bottom:6px;font-size:17px;font-weight:500;min-height:48px}
+#badge{font-size:13px;line-height:20px;min-width:20px;padding:0 6px}
+.lamp{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:7px;vertical-align:-1px;background:#bbb;box-shadow:0 0 0 2px #fff}
+.lampb{display:inline-block;flex:none;font-style:normal;color:#fff;font-size:14px;font-weight:700;border-radius:999px;padding:1px 10px;margin-right:8px}
+.crops button{min-height:58px}
+.crops b{font-size:19px}
+.crops small{font-size:15px;font-weight:500}
+
+main{grid-template-columns:minmax(0,1fr) 480px}
+.stage{display:flex;flex-direction:column}
+.mapbox{position:relative;flex:1;min-height:0}
+.legend{font-size:14px}
+.legend .l4{width:12px!important;height:12px!important;border-radius:50%;background:#14301f;border:2px solid #ffd978}
+.maptools button{font-size:16px;min-height:42px}
+.sn2{background:#fff;border:2px solid #2f7fb0;border-radius:9px;padding:1px 7px;font-size:14px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px #0005;color:var(--ink);margin:-13px 0 0 -26px!important;cursor:pointer}
+.sn2.sel{background:#2f7fb0;color:#fff;outline:3px solid #fff}
+
+.camdock{flex:none;height:280px;display:grid;grid-template-columns:210px minmax(0,1fr);gap:10px;padding:10px;background:var(--paper);border-top:3px solid var(--deep)}
+.stage:has(.robotview.large) .camdock{height:62%}
+.botlist{display:flex;flex-direction:column;gap:6px;overflow-y:auto;min-height:0}
+.botlist>b{font-size:16px;color:var(--deep)}
+.botlist button{text-align:left;font-size:16px;line-height:1.25;padding:5px 10px;min-height:46px}
+.botlist button small{display:block;font-size:14px;font-weight:500;color:var(--mute)}
+.botlist button[aria-selected=true]{border-color:var(--deep);background:var(--mint);box-shadow:inset 0 0 0 2px var(--deep)}
+.camdock .robotview,.camdock .robotview.large{position:relative;left:auto;bottom:auto;width:auto;display:flex;flex-direction:column;box-shadow:none;min-height:0;margin:0}
+.camdock .robotview .view,.camdock .robotview.large .view{flex:1;height:auto;min-height:0}
+.robotview figcaption b{font-size:16px}
+.robotview figcaption span{font-size:15px}
+.robotview figcaption button{font-size:15px;min-height:36px}
+.cams button{font-size:15px;min-height:40px}
+.camctl{display:flex;gap:6px;padding:6px;background:#fff}
+.camctl button{flex:1;font-size:15px;min-height:42px;padding:4px 6px}
+.robotview>small{font-size:13px}
+
+aside{overflow-y:auto}
+aside section{display:block!important;overflow:visible;flex:none;padding:0}
+#today{padding:12px 14px 6px}
+.cropcard{height:84px}
+.cc h2{font-size:24px}.cc b{font-size:20px}.cc small{font-size:13px}
+.verdict{background:#fff;border:3px solid var(--green);border-radius:14px;padding:12px 14px}
+.verdict.lv-warn{border-color:var(--sun)}.verdict.lv-bad{border-color:var(--red)}
+.vstage{display:flex;align-items:center;flex-wrap:wrap;font-size:15px;color:var(--mute)}
+#vHead{font-size:28px;font-weight:900;color:var(--deep);line-height:1.3;margin-top:4px}
+#vWhy{font-size:18px;line-height:1.55;margin-top:4px}
+.vbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.vbtns:empty{display:none}
+.vbtns button{font-size:18px;min-height:52px;flex:1 1 150px}
+.vmsg{margin-top:8px;font-size:16px;background:var(--mint);border-radius:10px;padding:8px 12px;color:var(--deep);font-weight:700}
+.block{margin-top:16px}
+.block h3,.dtitle{font-size:18px;color:var(--deep);margin:0 0 8px;display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap}.block h3::before,.dtitle::before{display:none}
+.block h3 small{font-size:14px;font-weight:500;color:var(--mute)}
+.scards{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.scard{display:flex;flex-direction:column;align-items:stretch;text-align:left;background:#fff;border:2px solid var(--line);border-radius:12px;padding:8px 10px;font-weight:400;gap:1px}
+.scard.sel{border-color:#2f7fb0;box-shadow:inset 0 0 0 2px #2f7fb0}
+.scard .sh{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:start}
+.scard .sh b{font-size:15px;line-height:1.3}
+.scard .v{font-size:23px;font-weight:800;line-height:1.25}
+.scard .v em{font-style:normal;font-size:16px;margin-left:6px}
+.scard small{font-size:14px;color:var(--mute);line-height:1.4}
+.tg{flex:none;width:auto;height:auto;display:inline-block;white-space:nowrap;font-style:normal;font-size:13px;font-weight:700;border-radius:999px;padding:0 8px}
+.tg.est{background:#e3eef7;color:#1d5a80}.tg.sim{background:#ececec;color:#555}.tg.real{background:var(--mint);color:var(--deep)}
+.c-ok{color:var(--green)}.c-warn{color:#a66f00}.c-bad{color:var(--red)}
+.rbar{position:relative;height:10px;border-radius:5px;background:#e9ede3;margin:5px 0 3px}
+.rbar i{position:absolute;top:0;bottom:0;background:#8fc27666;border:1px dashed #5d9a45;border-radius:5px}
+.rbar b{position:absolute;top:-4px;width:5px;height:18px;margin-left:-2px;background:var(--ink);border-radius:2px}
+#sNote{font-size:14px;margin-top:6px}
+.todo{list-style:none}
+.todo li{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid #e1e9d8}
+.todo time{font-weight:700;color:var(--mute);font-size:16px}
+.todo .t{font-size:17px;line-height:1.4}
+.todo .t small{display:block;font-size:14px;color:var(--mute)}
+.todo li.done .t{color:var(--mute);text-decoration:line-through}
+.todo .r{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.todo em{font-style:normal;font-size:14px;color:var(--green);font-weight:700;white-space:nowrap}
+.todo button{font-size:16px;min-height:44px;white-space:nowrap}
+.wh{font-style:normal;font-size:13px;font-weight:700;border-radius:6px;padding:1px 6px;margin-right:6px;vertical-align:1px}
+.wR{background:#e3eef7;color:#1d5a80}.wS{background:var(--mint);color:var(--deep)}.wF{background:#fde9c7;color:#7a4c00}.wC{background:#ececec;color:#444}
+.others{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:10px}
+.others button{min-height:52px;font-size:17px}
+#phi{font-size:16px}
+.dtitle{margin:20px 14px 8px}
+.dsec{margin:0 14px 10px;background:#fff;border:1.5px solid var(--line);border-radius:12px}
+.dsec>summary{font-size:17px;font-weight:700;padding:12px 14px;cursor:pointer;color:var(--deep);min-height:48px}
+.dsec[open]>summary{border-bottom:1.5px solid var(--line)}
+.dsec>section,.dsec>.stagecard,.dsec>h3,.dsec>dl,.dsec>p,.dsec>ul,.dsec>.nextbox{margin-left:14px;margin-right:14px}
+.dsec>section{padding:10px 0 16px}
+.dsec .lead,.dsec .status,.dsec details summary{font-size:15px}
+aside>.dsec:last-child{margin-bottom:30px}
+
+@media(max-width:1200px){main{grid-template-columns:minmax(0,1fr) 420px}.crops small{display:block}.camdock{grid-template-columns:170px minmax(0,1fr)}}
+@media(max-width:860px){
+  body{overflow:auto;height:auto;display:block}
+  body>header{flex-wrap:wrap;gap:8px}
+  .actions{width:100%;justify-content:space-between}
+  .actions>button,.pop>button{font-size:16px;padding:6px 10px}
+  .popbox{position:fixed;left:8px;right:8px;top:auto;width:auto}
+  main{display:flex;flex-direction:column}
+  aside,#today{display:contents}
+  .cropcard{display:none}
+  .verdict{order:1;margin:10px 12px 0}
+  #sBlock{order:2;margin:14px 12px 0}
+  .stage{order:3;height:auto;margin-top:14px}
+  .mapbox{height:320px;flex:none}
+  .camdock{height:auto;grid-template-columns:1fr}
+  .botlist{flex-direction:row;overflow-x:auto}
+  .botlist>b{display:none}
+  .botlist button{flex:none}
+  .camdock .robotview .view{height:230px;flex:none}
+  #todoBlock{order:4;margin:14px 12px 0}
+  #otherBlock{order:5;margin:14px 12px 0}
+  .dtitle{order:6}.dsec{order:7}
+  #vHead{font-size:26px}
+}
+/* 機器人鏡頭：控制鈕放右邊一直排，畫面才夠高 */
+.camdock .robotview,.camdock .robotview.large{display:grid;grid-template-columns:minmax(0,1fr) 128px;grid-template-rows:auto auto minmax(0,1fr) auto}
+.camdock .robotview figcaption{grid-column:1/3}
+.camdock .robotview .cams{grid-column:1;grid-row:2}
+.camdock .robotview .view{grid-column:1;grid-row:3}
+.camdock .robotview>small{grid-column:1;grid-row:4}
+.camdock .robotview .camctl{grid-column:2;grid-row:2/5;flex-direction:column;border-left:1.5px solid var(--line)}
+.camdock{height:270px}
+@media(max-width:860px){.camdock .robotview,.camdock .robotview.large{display:flex}.camdock .robotview .camctl{flex-direction:row;border-left:0}}
+.sn2{width:auto!important;height:auto!important;line-height:1.35}
+@media(max-width:860px){.scard .sh{grid-template-columns:1fr}.scard .sh b{font-size:14px}.scard .tg{justify-self:start}.wx{overflow-x:auto}}
+@media(max-width:860px){#today{display:contents!important}.mapbox #map{position:absolute;inset:0;height:auto}}
+@media(max-width:860px){.camdock{height:auto}}
+.wxi small{font-size:14px}.wxi b{font-size:20px}@media(max-width:1500px){.wxi b{font-size:18px}}

@@ -62,7 +62,8 @@ const bearing = ([x, y], [a, b]) => (Math.atan2(a - x, b - y) * 180 / Math.PI + 
 const map = L.map('map', { zoomSnap: 0.25 })
 L.tileLayer('https://wmts.nlsc.gov.tw/wmts/PHOTO2/default/GoogleMapsCompatible/{z}/{y}/{x}', { maxZoom: 20, maxNativeZoom: 19, attribution: '空照圖 © 內政部國土測繪中心' }).addTo(map)
 L.control.scale({ imperial: false, position: 'bottomright' }).addTo(map)
-const overviewPad = () => ({ paddingTopLeft: [innerWidth > 860 ? 380 : 30, 70], paddingBottomRight: [60, 60] })
+// 機器人鏡頭已經移到地圖下面，不再蓋住地圖左邊，留一般邊界就好
+const overviewPad = () => ({ paddingTopLeft: [30, 60], paddingBottomRight: [30, 80] })
 const allBounds = L.latLngBounds(KEYS.flatMap((k) => CROPS[k].poly))
 map.fitBounds(allBounds, overviewPad())
 KEYS.forEach((k) => {
@@ -90,7 +91,7 @@ function spreadLabels () {
   }
   box.forEach(({ e, dy }) => (e.style.marginTop = `${Math.round(dy)}px`))
 }
-map.on('zoomend moveend', spreadLabels); setTimeout(spreadLabels, 300)
+map.on('zoomend moveend', () => setTimeout(spreadLabels, 250)); setTimeout(spreadLabels, 300) // 等縮放動畫結束再量位置
 
 // 組員把鹿草拍的照片放進 photos/ 之後，把檔名（不含 .jpg）加進這裡，網站才會去讀
 const LOCAL_PHOTOS = []
@@ -151,6 +152,7 @@ function select (k, fly = true) {
   if (job && c !== cur) return toast('作業進行中，先緊急停止才能換田。')
   const changed = c !== cur
   cur = c
+  if (changed && typeof camKey !== 'undefined') camKey = null
   KEYS.forEach((x) => CROPS[x].layer.setStyle({ color: x === k ? '#ffd35c' : '#fff', weight: x === k ? 4 : 2, fillOpacity: x === k ? 0.05 : 0.08 }))
   $$('#crops button').forEach((b) => b.setAttribute('aria-selected', b.dataset.k === k))
   cardImage(c)
@@ -162,7 +164,7 @@ function select (k, fly = true) {
     $('#clear').checked = false
   }
   drawSense()
-  if (fly) map.flyToBounds(L.latLngBounds(c.poly), { paddingTopLeft: [innerWidth > 860 ? 300 : 20, 50], paddingBottomRight: [30, demo ? 200 : 40], maxZoom: 19, duration: 1.3 })
+  if (fly) map.flyToBounds(L.latLngBounds(c.poly), { paddingTopLeft: [20, 50], paddingBottomRight: [30, demo ? 200 : 40], maxZoom: 19, duration: 1.3 })
 }
 
 /* ---------- 天氣與土壤（Open-Meteo，每塊田各抓一次） ---------- */
@@ -172,7 +174,8 @@ const DIRS = ['北', '東北', '東', '東南', '南', '西南', '西', '西北'
 const dirName = (d) => DIRS[Math.round(d / 45) % 8]
 const nowIdx = (w) => Math.max(0, w.hourly.time.findIndex((t) => t.startsWith(w.current.time.slice(0, 13))))
 const rain24 = (w) => w.hourly.precipitation.slice(nowIdx(w), nowIdx(w) + 24).reduce((a, b) => a + b, 0)
-const soilNow = (w) => w.hourly.soil_moisture_3_to_9cm[nowIdx(w)] * 100 + (w === wx?.[cur.key] ? soilAdd() : 0)
+// k 是哪塊田：每塊田自己放過的水（模擬）只加在自己身上
+const soilNow = (w, k = cur.key) => w.hourly.soil_moisture_3_to_9cm[nowIdx(w)] * 100 + (k === 'rice' || typeof sim === 'undefined' ? 0 : sim[k] || 0)
 function sprayBlock () {
   const w = wx?.[cur.key]; if (!w) return '讀不到天氣，無法判斷風速'
   if (w.current.wind_speed_10m > WIND) return `風速 ${w.current.wind_speed_10m.toFixed(1)} 公尺／秒，超過噴藥上限 ${WIND}`
@@ -203,8 +206,8 @@ function gauge (label, v, unit, lo, hi, min, max, src, ok = '適宜') {
 }
 
 function advise (c, w) {
-  const r = rain24(w), sm = soilNow(w), t = w.current.temperature_2m
-  if (fallow(c.key)) return ['收割完了，整地期', `不用灌水。土壤含水 ${sm.toFixed(0)}%，${sm > c.soil[1] ? '太濕，鐵牛會陷下去，先排水晾田。' : '可以派鐵牛把稻稈翻進土裡。'}`, sm > c.soil[1]]
+  const r = rain24(w), sm = soilNow(w, c.key), t = w.current.temperature_2m
+  if (fallow(c.key)) return [c.key === 'rice' ? '收割完了，整地期' : '還沒種，整地準備中', `不用灌水。土壤含水 ${sm.toFixed(0)}%，${sm > c.soil[1] ? '太濕，鐵牛會陷下去，先排水晾田。' : '可以派鐵牛把稻稈翻進土裡。'}`, sm > c.soil[1]]
   if (r > 5) return ['先不要灌水', `未來 24 小時預估下雨 ${r.toFixed(0)} 公釐，先確認排水溝暢通。`, true]
   if (c.key === 'rice') {
     const v = wl[c.key]
@@ -234,9 +237,9 @@ function drawSense () {
   $('#advice').className = 'advice' + (bad ? ' warnbg' : '')
   $('#advice').innerHTML = `<b>${head}</b>${body}`
   const i = nowIdx(w)
-  $('#gauges').innerHTML = gauge(c.key === 'rice' ? '田土含水' : '根部土壤含水', soilNow(w), '%', ...c.soil, 0, 55, '土1、土2 感測桿｜模型推估')
+  $('#gauges').innerHTML = gauge(c.key === 'rice' ? '田土含水' : '根部土壤含水', soilNow(w), '%', ...c.soil, 0, 55, '區域天氣模型推估（不是田裡實測）')
     + gauge('氣溫', cw.temperature_2m, '°', ...c.temp, 5, 42, '氣象桿｜Open-Meteo')
-    + gauge('土溫 6 公分', w.hourly.soil_temperature_6cm[i], '°', ...c.temp, 5, 42, '土1、土2｜模型推估')
+    + gauge('土溫 6 公分', w.hourly.soil_temperature_6cm[i], '°', ...c.temp, 5, 42, '區域天氣模型推估')
     + gauge('風速（噴藥）', cw.wind_speed_10m, '', 0, WIND, 0, 10, '氣象桿｜Open-Meteo', '可噴')
   const s = w.hourly.soil_moisture_3_to_9cm.slice(Math.max(0, i - 24), i + 25).map((x) => x * 100)
   const lo = Math.floor(Math.min(...s, c.soil[0]) - 2), hi = Math.ceil(Math.max(...s, c.soil[1]) + 2)
@@ -244,8 +247,6 @@ function drawSense () {
   $('#cSoil').innerHTML = `<rect x="8" y="${y(c.soil[1])}" width="344" height="${y(c.soil[0]) - y(c.soil[1])}" fill="#8fc27633" stroke="#8fc276" stroke-dasharray="4 3"/><polyline fill="none" stroke="#2f7fb0" stroke-width="2" points="${s.map((x, k) => `${8 + k * 344 / (s.length - 1)},${y(x)}`).join(' ')}"/><line x1="${nx}" x2="${nx}" y1="8" y2="104" stroke="#b8392a" stroke-dasharray="3 3"/><text x="${nx}" y="115" text-anchor="middle">現在</text><text x="10" y="12">${hi}%</text><text x="10" y="101">${lo}%</text>`
   const rain = w.daily.precipitation_sum.slice(1, 8), top = Math.max(5, ...rain)
   $('#cRain').innerHTML = rain.map((x, k) => { const h = x / top * 76, px = 14 + k * 49, d = new Date(w.daily.time[k + 1] + 'T00:00'); return `<rect x="${px}" y="${100 - h}" width="34" height="${Math.max(1, h)}" rx="2" fill="#2f7fb0"/><text x="${px + 17}" y="${96 - h}" text-anchor="middle">${x.toFixed(0)}</text><text x="${px + 17}" y="114" text-anchor="middle">${d.getMonth() + 1}/${d.getDate()}</text>` }).join('')
-  $('#eHead').textContent = `${c.name}田：${head}${block ? '，今天不要噴藥。' : '。'}`
-  $('#eList').innerHTML = [body, `現在 ${cw.temperature_2m.toFixed(0)} 度，${dirName(cw.wind_direction_10m)}風 ${cw.wind_speed_10m.toFixed(1)} 公尺／秒`, `一天內雨量 ${rain24(w).toFixed(0)} 公釐`].map((t) => `<li>${t}</li>`).join('')
 }
 
 /* ---------- 灌溉、水位 ---------- */
@@ -380,7 +381,7 @@ function checks () {
     if (cur.key === 'melon') list.push([false, '洋香瓜若蓋著棚膜，須掀棚後才能噴'])
   }
   $('#checks').innerHTML = list.map(([ok, t]) => `<li class="${ok ? '' : 'no'}">${t}</li>`).join('')
-  $('#go').textContent = job?.paused ? '人和動物已離開，確認後繼續' : `派${MACHINES[mk].label}`
+  $('#go').textContent = job?.paused ? '人和動物已離開，確認後繼續' : `${mk === 'drone' ? '預約代噴' : '預約代耕'}：${MACHINES[mk].label}`
   $('#go').disabled = (!!job && !job.paused) || preBusy
 }
 $('#clear').onchange = checks
@@ -403,7 +404,7 @@ function start () {
   const m = MACHINES[mk], c = cur
   veh = L.marker(toLL(path.legs[0].a), { icon: vehIcon(0), zIndexOffset: 1000, interactive: false }).addTo(map)
   job = { c, legs: path.legs.map((l) => ({ ...l })), total: path.len, done: 0, i: 0, t: 0, w: path.w, m2: path.m2, last: performance.now(), head: null, paused: false }
-  map.flyToBounds(L.latLngBounds(c.poly), { paddingTopLeft: [innerWidth > 860 ? 300 : 20, 50], paddingBottomRight: [30, demo ? 200 : 40], maxZoom: 19, duration: 1 })
+  map.flyToBounds(L.latLngBounds(c.poly), { paddingTopLeft: [20, 50], paddingBottomRight: [30, demo ? 200 : 40], maxZoom: 19, duration: 1 })
   $('#estop').disabled = false; $('#walk').disabled = true; checks()
   supervise()
   log(`派出${m.label}：${c.name}田 ${jiaText(job.m2)}`)
@@ -499,7 +500,7 @@ $('#leaf').onchange = async (e) => {
 }
 
 /* ---------- 版面、視窗、長輩模式 ---------- */
-$('#crops').innerHTML = KEYS.map((k) => `<button role="tab" data-k="${k}">${thumb(CROPS[k])}<span><b>${CROPS[k].name}</b><small>${CROPS[k].village}・${jiaText(CROPS[k].m2)}</small></span></button>`).join('')
+$('#crops').innerHTML = KEYS.map((k) => `<button role="tab" data-k="${k}">${thumb(CROPS[k])}<span><b><i class="lamp" id="lamp-${k}"></i>${CROPS[k].name}</b><small id="st-${k}">${CROPS[k].village}・${jiaText(CROPS[k].m2)}</small></span></button>`).join('')
 $$('#crops button').forEach((b) => (b.onclick = () => select(b.dataset.k)))
 function tab (t) {
   $$('aside section').forEach((s) => s.classList.toggle('on', s.id === t))
@@ -517,21 +518,13 @@ function modal (id) {
 }
 $$('[data-open]').forEach((b) => (b.onclick = () => modal(b.dataset.open)))
 $$('[data-close]').forEach((b) => (b.onclick = () => modal()))
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { modal(); $('#elderview').hidden = true } })
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') modal() })
 $('#full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())
-$('#elder').onclick = () => { $$('[data-ec]').forEach((y) => y.setAttribute('aria-pressed', y.dataset.ec === cur.key)); $('#eDate').textContent = new Date().toLocaleDateString('zh-TW', { month: 'long', day: 'numeric', weekday: 'long' }) + '　鹿草'; $('#elderview').hidden = false }
-$$('[data-e]').forEach((b) => (b.onclick = () => {
-  if (b.dataset.e === 'speak') return speakSummary()
-  $('#elderview').hidden = true
-  if (b.dataset.e === 'water') { tab('sense'); irrigate(cur.key) }
-  if (b.dataset.e === 'patrol') { tab('patrol'); if (!job) patrol() }
-  if (b.dataset.e === 'job') { tab('job'); machine('drone') }
-}))
 
 /* ---------- 上台展示 ---------- */
 const say = (t) => { $('#caption').hidden = !t; $('#caption').textContent = t || '' }
 const sleep = (s, id) => new Promise((ok, no) => setTimeout(() => (id === demo ? ok() : no(new Error('stop'))), s * 1000))
-function reset () { finish(false); stopPatrol(); modal(); big(false); hint(); $('#elderview').hidden = true; setSpeed(1) }
+function reset () { finish(false); stopPatrol(); modal(); big(false); hint(); setSpeed(1) }
 function endDemo () { demo = 0; say(); $('#demo').textContent = '開始上台展示'; setSpeed(1) }
 $('#demo').onclick = async () => {
   if (demo) { endDemo(); reset(); return }
@@ -546,11 +539,11 @@ $('#demo').onclick = async () => {
     reset(); tab('today'); preview.clearLayers(); map.flyToBounds(allBounds, overviewPad())
     say('老人家想顧田，只是不想再那麼辛苦。所以，讓農田來到他面前。'); await sleep(7, id)
     say(''); openBlocks('d3'); await sleep(10, id); modal()
-    say('鹿草的田分散在各村，我們一塊一塊管理。'); await sleep(5, id)
-    for (const [k, t] of [['rice', '光潭村的稻田：二期稻收完了，系統知道現在是整地期。'], ['corn', '碧潭村的玉米：播種兩個月，正在抽穗，最怕缺水。'], ['melon', '碧潭村的洋香瓜：快採收，水分要穩。'], ['watermelon', '光潭村的西瓜：開花著果。'], ['okra', '下潭村的秋葵：採收期，每天清晨要採。']]) {
+    say('鹿草的田分散在各村，上面的燈號一眼看出哪塊田要注意。'); await sleep(5, id)
+    for (const [k, t] of [['rice', '光潭村的稻田：二期稻收完了，系統知道現在是整地期。'], ['corn', '碧潭村的玉米：播種兩個月，正在抽穗，最怕缺水。'], ['melon', '碧潭村的洋香瓜：種在溫網室，快採收，天冷要保溫。'], ['watermelon', '光潭村的西瓜：還沒種，一月定植，現在先整地。'], ['okra', '下潭村的秋葵：天冷了，採收進入尾聲。']]) {
       select(k); tab('today'); say(t); await sleep(5, id)
     }
-    select('rice'); tab('sense'); say('每個數字是哪一根感測桿量的、裝在哪裡，都查得到。'); await sleep(7, id)
+    select('rice'); tab('today'); say('每個數字是哪一根感測桿量的、裝在哪裡、資料從哪來，右邊的卡片都寫清楚。'); await sleep(7, id)
     select('corn'); tab('patrol'); setSpeed(10, '上台展示為了節省時間'); place(ISSUES.corn[0][0], ISSUES.corn[0][1], false)
     say('機器人平常照真實速度慢慢巡田（每秒 0.5 公尺），上台展示才快轉 10 倍。'); await sleep(8, id)
     say('發現秋行軍蟲，自動記下哪塊田、幾點幾分、該怎麼處理。'); await sleep(7, id)
