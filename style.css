@@ -522,3 +522,5 @@ aside>.dsec:last-child{margin-bottom:30px}
 .scard .tg,.wh{font-size:14px}
 #todo small,#rv figcaption,#rv small{font-size:15px}
 .scard .sh{grid-template-columns:1fr}.scard .tg{justify-self:start}
+/* 提示和警示排在快轉標籤下面，紅色緊急停止永遠在最上層、不被遮住 */
+@media(min-width:861px){.hint{top:104px}.hint.alarm{z-index:950}}
