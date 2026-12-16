@@ -232,7 +232,7 @@ function drawSense () {
   checks(); drawWater(); sensorList()
   const w = wx?.[c.key]; if (!w) return
   const cw = w.current, block = sprayBlock()
-  $('#wx').innerHTML = [['氣溫', `${cw.temperature_2m.toFixed(0)}°C`], ['濕度', `${cw.relative_humidity_2m}%`], ['風', `${dirName(cw.wind_direction_10m)} ${cw.wind_speed_10m.toFixed(1)} m/s`], ['24 小時雨量', `${rain24(w).toFixed(1)} mm`]].map(([a, b]) => `<div class="wxi"><small>${a}</small><b>${b}</b></div>`).join('') + `<div class="wxi ${block ? 'bad' : 'ok'}"><small>${cw.time.slice(11)} 更新</small><b>${block ? '不宜噴藥' : '可以噴藥'}</b></div>`
+  $('#wx').innerHTML = [['氣溫', `${cw.temperature_2m.toFixed(0)}°C`], ['濕度', `${cw.relative_humidity_2m}%`], ['風', `${dirName(cw.wind_direction_10m)} ${cw.wind_speed_10m.toFixed(1)} m/s`], ['未來 24 小時雨', `${rain24(w).toFixed(1)} mm`]].map(([a, b]) => `<div class="wxi"><small>${a}</small><b>${b}</b></div>`).join('') + `<div class="wxi ${block ? 'bad' : 'ok'}"><small>${cw.time.slice(11)} 更新</small><b>${block ? '不宜噴藥' : '可以噴藥'}</b></div>`
   const [head, body, bad] = advise(c, w)
   $('#advice').className = 'advice' + (bad ? ' warnbg' : '')
   $('#advice').innerHTML = `<b>${head}</b>${body}`

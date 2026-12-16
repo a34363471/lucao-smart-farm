@@ -32,7 +32,7 @@ function status (k) {
   if (IRR[k] || valves[k]) return { lv: 'ok', word: '澆水中', head: '正在澆水', why: `${what}現在 ${v.toFixed(1)}${u}，到 ${((lo + hi) / 2).toFixed(0)}${u} 會自己關。`, acts: ['seeBot'] }
   if (v < lo) {
     const water = rotationOk() ? '圳水現在有輪到這區，可以澆。' : '圳水還沒輪到這區，輪到時系統會提醒你。'
-    return { lv: 'warn', word: '有點乾', head: '有點乾，今天要澆水', why: `${what} ${v.toFixed(1)}${u}，${c.name}這時候要 ${lo}–${hi}${u}。大約澆 ${waterMins(k)} 分鐘。${water}${noSpray}`, acts: ['water', 'seeBot'] }
+    return { lv: 'warn', word: '有點乾', head: '有點乾，今天要澆水', why: `${what} ${v.toFixed(1)}${u}，${c.name}這時候要 ${lo}–${hi}${u}。大約澆 ${waterMins(k)} 分鐘。${r >= 1 ? `預報只會下 ${r.toFixed(0)} 公釐小雨，不夠濕，還是要澆。` : ''}${water}${noSpray}`, acts: ['water', 'seeBot'] }
   }
   if (v > hi) return { lv: 'warn', word: '太濕', head: '田太濕，先不要澆水', why: `${what} ${v.toFixed(1)}${u}，比 ${hi}${u} 高。水溝要通，不然根會爛。`, acts: ['seeBot'] }
   if (t < c.temp[0] && (k === 'melon' || k === 'watermelon')) return { lv: 'warn', word: '晚上會冷', head: '天氣冷，傍晚把網室關好', why: `現在 ${t.toFixed(0)} 度，${c.name}喜歡 ${c.temp[0]} 度以上。傍晚把溫網室側邊捲下來保溫。${noSpray}`, acts: ['seeBot', 'family'] }
@@ -118,7 +118,7 @@ function sensorInfo (k, id) {
   }
   if (id === '氣') {
     const t = cw.temperature_2m, [lv, word] = judge(t, c.temp[0], c.temp[1], '偏冷', '偏熱'), wind = cw.wind_speed_10m
-    return { val: `${t.toFixed(0)}°C`, lv, word, bar: '', more: `濕度 ${cw.relative_humidity_2m}%・風 ${wind.toFixed(1)} 公尺／秒（${wind > WIND ? '太大，不能噴藥' : '可以噴藥'}）・24 小時雨 ${rain24(w).toFixed(0)} 公釐`, short: `${t.toFixed(0)}°` }
+    return { val: `${t.toFixed(0)}°C`, lv, word, bar: '', more: `濕度 ${cw.relative_humidity_2m}%・風 ${wind.toFixed(1)} 公尺／秒（${wind > WIND ? '太大，不能噴藥' : '可以噴藥'}）・未來 24 小時會下 ${rain24(w).toFixed(0)} 公釐雨`, short: `${t.toFixed(0)}°` }
   }
   if (id === '水') {
     if (fallow(k)) return { val: '沒放水', lv: 'ok', word: '整地期', bar: '', more: `閘門${valves[k] ? '開著' : '關著'}`, short: '無水' }
