@@ -524,3 +524,74 @@ aside>.dsec:last-child{margin-bottom:30px}
 .scard .sh{grid-template-columns:1fr}.scard .tg{justify-self:start}
 /* 提示和警示排在快轉標籤下面，紅色緊急停止永遠在最上層、不被遮住 */
 @media(min-width:861px){.hint{top:104px}.hint.alarm{z-index:950}}
+
+/* ===== 2026-12-17 長輩回饋：開場、按鈕狀態、換行、圖示、紀錄、機器人視角 ===== */
+/* 開場畫面 */
+#splash{position:fixed;inset:0;z-index:5000;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,rgba(12,34,22,.55),rgba(12,34,22,.88));backdrop-filter:blur(3px);transition:opacity .5s}
+#splash.gone{opacity:0;pointer-events:none}
+.spin{width:min(760px,92vw);text-align:center;color:#fff}
+.sp-where{font-size:22px;letter-spacing:.12em;opacity:.9;margin:0}
+#splash h2{font:900 clamp(40px,6vw,68px)/1.15 "Noto Serif TC",serif;margin:10px 0 6px;color:#fff;letter-spacing:.04em}
+.sp-say{font-size:24px;margin:0 0 26px}
+.sp-icons{list-style:none;display:grid;grid-template-columns:repeat(6,1fr);gap:10px;padding:0;margin:0 0 30px}
+.sp-icons li{background:#ffffff1f;border:1px solid #ffffff40;border-radius:16px;padding:12px 4px;font-size:16px;line-height:1.35}
+.sp-icons i{display:block;font-style:normal;font-size:34px;margin-bottom:4px}
+#spDemo{display:flex;flex-direction:column;align-items:center;margin:0 auto;font-size:30px;padding:16px 48px;border-radius:18px;background:#f5c542;border-color:#f5c542;color:#14301f;box-shadow:0 10px 30px #0006;animation:breathe 2.4s ease-in-out infinite}
+#spDemo small{font-size:16px;font-weight:500;margin-top:4px}
+@keyframes breathe{50%{transform:scale(1.04)}}
+.sp-row{display:flex;gap:12px;justify-content:center;margin-top:16px}
+.sp-row button{font-size:19px;min-height:50px;padding:8px 26px;background:#ffffff26;color:#fff;border-color:#ffffff80}
+.sp-note{font-size:15px;opacity:.85;margin-top:22px}
+@media(max-width:860px){.sp-icons{grid-template-columns:repeat(3,1fr)}.sp-say{font-size:19px}#spDemo{font-size:24px;padding:14px 28px}.sp-where{font-size:16px}}
+@media (prefers-reduced-motion:reduce){#spDemo{animation:none}}
+
+/* 按下去之後換字換色的按鈕 */
+.actions button.on,.popbox.menu button.on{background:var(--deep);border-color:var(--deep);color:#fff}
+#demo.on{background:var(--red);border-color:var(--red)}
+#sayAll.on{background:var(--red);border-color:var(--red);color:#fff}
+
+/* 按鈕文字：括號說明放第二行，字不擠 */
+button{line-height:1.35}
+#vBtns button{word-break:keep-all;text-wrap:balance}
+.sub2{display:block;font-size:.82em;font-weight:500;opacity:.9;margin-top:2px}
+.scard small{line-height:1.5}
+#vWhy{line-height:1.75}
+
+/* 圖示 */
+.wxi{display:flex;align-items:center;gap:8px}
+.wic{font-size:24px;line-height:1;display:inline-flex;width:28px;justify-content:center}
+.warr{display:inline-block;font-style:normal;font-weight:900;color:#2f7fb0}
+.sic{font-style:normal;margin-right:4px}
+#botList button span{display:block}
+#botList button small{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.bat{display:inline-block;width:34px;height:12px;border:2px solid currentColor;border-radius:3px;position:relative;flex:none}
+.bat i{position:absolute;left:1px;top:1px;bottom:1px;background:var(--green);border-radius:1px;max-width:calc(100% - 2px)}
+.bat.low i{background:var(--red)}
+
+/* 機器人紀錄 */
+.logbar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.logbar label{display:flex;align-items:center;gap:6px;font-size:16px}
+.logbar select{font:inherit;font-size:16px;min-height:44px;padding:4px 8px;border:2px solid var(--line);border-radius:10px;background:#fff}
+.recsum{font-size:16px;margin:8px 0 2px;color:var(--deep);font-weight:700}
+.recday{border:1px solid var(--line);border-radius:10px;margin-top:8px;background:#fff}
+.recday summary{cursor:pointer;padding:10px 12px;font-size:17px;font-weight:700;display:flex;justify-content:space-between;gap:8px;min-height:44px;align-items:center}
+.recday summary span{font-weight:500;color:var(--mute);font-size:15px}
+.recday summary em{font-style:normal;color:var(--red);font-weight:700}
+.recday ul{list-style:none;margin:0;padding:0 12px 10px}
+.records li{font-size:15px}.records time{font-size:14px}.records button{font-size:14px;min-height:36px}
+#recMoreBtn{width:100%;margin-top:10px}
+.logtools{margin-top:10px}
+
+/* 機器人巡田視角（街景跟著機器人） */
+#svwrap{position:absolute;inset:0}
+#svwrap[hidden]{display:none}
+.svf{position:absolute;inset:0;width:100%;height:100%;border:0;opacity:0;transition:opacity .6s}
+.svf.on{opacity:1}
+#svMini{position:absolute;left:8px;bottom:8px;width:150px;height:110px;border:2px solid #fff;border-radius:10px;box-shadow:0 2px 10px #0006;z-index:5}
+#svTag{position:absolute;left:8px;top:8px;z-index:5;background:#14301fdd;color:#fff;border-radius:8px;padding:3px 10px;font-size:14px;pointer-events:none}
+@media(max-width:860px){#svMini{width:110px;height:80px}}
+.leaflet-control-attribution{pointer-events:none}
+.botlist button{flex:none}
+/* 感測器卡：名稱整行不斷字（小一點），說明一項一行 */
+.scard .sh b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scard small br+*{margin:0}

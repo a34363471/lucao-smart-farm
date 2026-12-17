@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;900&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="style.css?v=2026121704">
+<link rel="stylesheet" href="style.css?v=2026121705">
 </head>
 <body>
 <header>
@@ -24,10 +24,9 @@
       <div class="popbox menu" id="moreBox" hidden>
         <button data-open="blocks">系統積木：要準備什麼</button>
         <button id="howto">怎麼用</button>
-        <button id="voice" aria-pressed="false">語音提示：關</button>
         <button id="full">全螢幕</button>
         <button data-open="qr">分享這個網站（QR）</button>
-        <button id="demo" class="primary">開始上台展示</button>
+        <button id="demo" class="primary">▶ 系統展示</button>
       </div></div>
   </div>
 </header>
@@ -55,8 +54,8 @@
         <span id="rvState">待命</span>
         <button id="rvBig">放大</button>
       </figcaption>
-      <div class="cams"><button data-cam="follow" aria-pressed="true">俯視跟隨</button><button data-cam="street">田邊 360 實景</button></div>
-      <div class="view"><div id="detect" hidden></div><div id="followwrap"><div id="follow"></div></div><iframe id="sv" title="田邊 360 實景" allowfullscreen hidden></iframe></div>
+      <div class="cams"><button data-cam="follow" aria-pressed="true">俯視跟隨</button><button data-cam="street">模擬機器人巡田視角</button></div>
+      <div class="view"><div id="detect" hidden></div><div id="followwrap"><div id="follow"></div></div><div id="svwrap" hidden><iframe id="sv" class="svf on" title="模擬機器人巡田視角" allowfullscreen></iframe><iframe id="sv2" class="svf" title="模擬機器人巡田視角" allowfullscreen></iframe><div id="svMini" aria-label="機器人現在的位置"></div><div id="svTag"></div></div></div>
       <div class="camctl"><button id="camPatrol">派它巡田</button><button id="camHome">叫它回充電</button><button id="camFind">在地圖上找它</button></div>
       <small id="camNote"></small>
     </figure>
@@ -205,30 +204,21 @@
       </details>
     </section>
       </details>
-      <details class="dsec" id="d-patrol"><summary>機器人：巡田、紀錄、出考題、定時巡田、葉色檢查</summary>
+      <details class="dsec" id="d-patrol"><summary>機器人：巡田、紀錄、定時巡田</summary>
     <section id="patrol">
       <p class="lead">機器人自己在田裡慢慢走、拍照，發現問題就記下哪塊田、什麼事、幾點幾分。</p>
       <div class="run"><button id="walk" class="primary big">開始巡田</button><button id="home">回充電</button></div>
       <dl class="plan" id="botInfo"></dl>
       <p class="status">點這塊田裡任何地方，機器人就慢慢走過去；也可以用鍵盤方向鍵。水稻田只走田埂。</p>
       <h3>機器人的紀錄</h3>
-      <div class="logbar"><label class="confirm"><input type="checkbox" id="onlyThis"> 只看這塊田</label><span><button id="csv">匯出成表格</button> <button id="wipe">清除</button></span></div>
-      <ul class="records" id="records"></ul>
-      <details>
-        <summary>出考題：放一個狀況，看機器人會不會自己發現</summary>
-        <div class="quiz" id="quiz"></div>
-        <p class="fine">按了只是把狀況放到田裡，要機器人走到附近才會發現並自己記錄。目前用距離模擬偵測，AI 影像辨識是下一階段。</p>
-      </details>
+      <div class="logbar"><label>月份 <select id="recMonth"></select></label><label>哪塊田 <select id="recField"></select></label><label>種類 <select id="recKind"><option value="all">全部</option><option value="todo">還沒處理的</option><option value="alert">發現的問題</option><option value="info">一般紀錄</option></select></label></div>
+      <p class="recsum" id="recSum"></p>
+      <div class="records" id="records"></div>
+      <p class="logtools"><button id="csv">匯出成表格</button> <button id="wipe">清除全部紀錄</button></p>
       <details>
         <summary>定時自主巡田</summary>
         <div class="sched"><label><input type="checkbox" data-sch="06:30"> 06:30</label><label><input type="checkbox" data-sch="16:00"> 16:00</label><button id="schedNow">模擬：時間到</button></div>
         <p class="status" id="schedNext"></p>
-      </details>
-      <details>
-        <summary>葉色檢查（上傳田間照片，在你的電腦上計算）</summary>
-        <input type="file" id="leaf" accept="image/*">
-        <div id="leafOut" class="leaf" hidden><canvas id="cv"></canvas><p id="leafText"></p></div>
-        <p class="fine">偏黃太多會自動記一筆。照片不會上傳。</p>
       </details>
     </section>
       </details>
@@ -290,9 +280,23 @@
   </div>
 </div>
 
+<div id="splash" role="dialog" aria-label="歡迎">
+  <div class="spin">
+    <p class="sp-where">嘉義縣鹿草鄉　光潭・碧潭・下潭</p>
+    <h2>鹿草智慧農業系統</h2>
+    <p class="sp-say">讓長輩用手機，就顧得到自己的田</p>
+    <ul class="sp-icons">
+      <li><i>🌾</i>五塊田<br>一眼看懂</li><li><i>📡</i>田間<br>感測器</li><li><i>🤖</i>機器人<br>巡田</li><li><i>💧</i>手機<br>遠端澆水</li><li><i>🚁</i>代噴<br>無人機</li><li><i>🚜</i>代耕<br>鐵牛</li>
+    </ul>
+    <button id="spDemo" class="primary">▶ 系統展示<small>自動播放，有聲音解說，約 3 分鐘</small></button>
+    <div class="sp-row"><button id="spSelf">自己看看</button><button id="spHow">怎麼用</button></div>
+    <p class="sp-note">天氣是真的資料；感測器、機器人、農機目前是模擬展示，畫面上都有標示。</p>
+  </div>
+</div>
+
 <div class="modal" id="tour" hidden>
   <div class="sheet narrow">
-    <header><h2>這個網站在做什麼？</h2></header>
+    <header><h2>怎麼用</h2><button data-close>關閉</button></header>
     <ol class="tour">
       <li><b>它是什麼</b>幫鹿草的長輩顧田的系統。這裡用鹿草 3 個村的 5 塊真實位置的田來示範：稻米、玉米、洋香瓜、西瓜、秋葵。</li>
       <li><b>怎麼看</b>上面五塊田有燈號：綠色正常、黃色要注意、紅色要處理。點一塊田，右邊從上往下是：一句話結論、感測器量到什麼、今天要做的事。地圖下面可以看任何一台機器人的鏡頭。</li>
@@ -317,10 +321,10 @@
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/qrcode-generator@1.4.4/qrcode.js"></script>
-<script src="app.js?v=2026121704"></script>
-<script src="robot.js?v=2026121704"></script>
-<script src="features.js?v=2026121704"></script>
-<script src="blocks.js?v=2026121704"></script>
-<script src="today.js?v=2026121704"></script>
+<script src="app.js?v=2026121705"></script>
+<script src="robot.js?v=2026121705"></script>
+<script src="features.js?v=2026121705"></script>
+<script src="blocks.js?v=2026121705"></script>
+<script src="today.js?v=2026121705"></script>
 </body>
 </html>

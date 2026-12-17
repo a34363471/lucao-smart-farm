@@ -50,6 +50,8 @@ const ACT = {
   family: ['請家人幫忙', (k) => callFamily(k)],
   fixed: ['已經處理好了', (k) => { const a = records.find((x) => x.k === k && x.level === 'alert' && !x.done); if (a) { a.done = true; lsave('records', records); drawRecords(); drawToday(); say2(`已記下：${a.what} 處理好了。`) } }],
 }
+// 按鈕上的（說明）放到第二行，不會在字中間斷開
+const twoLine = (t) => t.replace(/（(.+)）$/, '<small class="sub2">（$1）</small>')
 function say2 (t) { const m = $('#vMsg'); m.hidden = !t; m.textContent = t || '' }
 
 async function startWater (k) {
@@ -86,7 +88,8 @@ function drawBots () {
   const v = camBot()
   setHtml($('#botList'), '<b>看哪一台機器人</b>' + KEYS.map((k) => {
     const b = BOTS[k]
-    return `<button data-bk="${k}" aria-selected="${b === v}">${b.n} 號・${b.c.name}田<small>電量 ${Math.round(b.battery)}%・${MODE[b.mode]}</small></button>`
+    const bat = Math.round(b.battery)
+    return `<button data-bk="${k}" aria-selected="${b === v}"><span>🤖 ${b.n} 號・${b.c.name}田</span><small><i class="bat${bat < 30 ? ' low' : ''}"><i style="width:${bat}%"></i></i>${bat}%・${MODE[b.mode]}</small></button>`
   }).join(''))
   const b = v
   $('#camPatrol').textContent = b.mode === 'patrol' ? '叫它停下來' : '派它巡田'
@@ -128,14 +131,15 @@ function sensorInfo (k, id) {
   const last = records.find((r) => r.k === k && /放水|灌溉|關水/.test(r.what))
   return { val: valves[k] ? '開著' : '關著', lv: 'ok', word: valves[k] ? '澆水中' : '', bar: '', more: last ? `上次：${last.t.slice(5)} ${last.what.replace(/（.*$/, '').slice(0, 16)}` : '今天還沒開過', short: valves[k] ? '開' : '關' }
 }
+const SICON = (id) => (/土/.test(id) ? '🌱' : /氣/.test(id) ? '🌡️' : /水/.test(id) ? '💧' : /閥|閘|門/.test(id) ? '🚰' : '📡')
 function drawSensors () {
   const k = cur.key, w = wx?.[k], list = sensors(k), n = BOTS[k].n
   const html = list.map(([id, what, , where, , src]) => {
     const s = sensorInfo(k, id), [tc, tt] = TAG[src] || ['sim', src]
-    return `<button class="scard${pickedSensor === id ? ' sel' : ''}" data-sn="${id}"><span class="sh"><b>${n}-${id}　${what.replace(/（.*）/, '')}</b><i class="tg ${tc}">${tt}</i></span><span class="v c-${s.lv}">${s.val}${s.word ? `<em>${s.word}</em>` : ''}</span>${s.bar}<small>裝在${where}</small><small>${s.more}</small></button>`
+    return `<button class="scard${pickedSensor === id ? ' sel' : ''}" data-sn="${id}"><span class="sh"><b><i class="sic">${SICON(id)}</i>${n}-${id}　${what.replace(/（.*）/, '')}</b><i class="tg ${tc}">${tt}</i></span><span class="v c-${s.lv}">${s.val}${s.word ? `<em>${s.word}</em>` : ''}</span>${s.bar}<small>裝在${where}</small><small>${String(s.more).replace(/・/g, '<br>').replace(/（/g, '<br>（')}</small></button>`
   }).join('')
   const last = records.find((r) => r.k === k && r.level === 'alert' && !r.done) || records.find((r) => r.k === k)
-  const cam = `<button class="scard" data-sn="cam"><span class="sh"><b>${n} 號機器人的鏡頭</b><i class="tg sim">模擬</i></span><span class="v c-${last?.level === 'alert' && !last.done ? 'bad' : 'ok'}">${MODE[BOTS[k].mode]}</span><small>最近一筆：${last ? `${last.t.slice(11)} ${esc(last.what).slice(0, 18)}` : '還沒有紀錄'}</small><small>點一下看鏡頭</small></button>`
+  const cam = `<button class="scard" data-sn="cam"><span class="sh"><b><i class="sic">📷</i>${n} 號機器人的鏡頭</b><i class="tg sim">模擬</i></span><span class="v c-${last?.level === 'alert' && !last.done ? 'bad' : 'ok'}">${MODE[BOTS[k].mode]}</span><small>最近一筆：${last ? `${last.t.slice(11)} ${esc(last.what).slice(0, 18)}` : '還沒有紀錄'}</small><small>點一下看鏡頭</small></button>`
   setHtml($('#sCards'), html + cam)
   $('#sNote').textContent = w ? `「區域推估」＝鹿草附近約 10 公里的天氣模型（Open-Meteo），${cw2(w)} 更新，不是田裡實際量的；五塊田的數字會很接近。感測桿裝好後會換成「實測」。` : ''
 }
@@ -213,7 +217,7 @@ function drawVerdict () {
   $('#vStage').innerHTML = `<i class="lampb" style="background:${LV[s.lv][1]}">${LV[s.lv][0]}</i>${c.village}・${c.name}田 ${jiaText(c.m2)}・${STAGES[k][si][0]}${ageOf(k) >= 0 ? `（第 ${ageOf(k)} 天）` : ''}`
   $('#vHead').textContent = s.head
   $('#vWhy').textContent = s.why
-  setHtml($('#vBtns'), s.acts.map((a, i) => `<button data-act="${a}" class="${i === 0 && a !== 'seeBot' ? 'primary' : ''}">${ACT[a][0]}</button>`).join(''))
+  setHtml($('#vBtns'), s.acts.map((a, i) => `<button data-act="${a}" class="${i === 0 && a !== 'seeBot' ? 'primary' : ''}">${twoLine(ACT[a][0])}</button>`).join(''))
 }
 $('#vBtns').addEventListener('click', (e) => { const x = e.target.closest('[data-act]'); if (x) ACT[x.dataset.act][1](cur.key) })
 $('#hireSpray').onclick = () => openJob('drone')
@@ -245,9 +249,13 @@ pop($('#bell'), $('#bellBox')); pop($('#moreBtn'), $('#moreBox'))
 document.addEventListener('click', (e) => { if (!e.target.closest('.pop')) $$('.popbox').forEach((b) => (b.hidden = true)) })
 $('#moreBox').addEventListener('click', (e) => { if (e.target.closest('button') && e.target.id !== 'voice') $('#moreBox').hidden = true })
 
+const drawSayAll = (on) => { $('#sayAll').textContent = on ? '⏹ 停止念' : '🔊 念給我聽'; $('#sayAll').classList.toggle('on', on) }
 $('#sayAll').onclick = () => {
+  if (!hasTTS) return toast('這個瀏覽器沒有語音功能')
+  if ($('#sayAll').classList.contains('on')) { speechSynthesis.cancel(); return drawSayAll(false) }
   const k = cur.key, mine = todoRows(k).filter((r) => r.who === 'F' && !r.done).map((r) => r.what)
-  speak(`${cur.name}田。${$('#vHead').textContent}。${$('#vWhy').textContent}${mine.length ? `今天你要做：${mine.join('、')}。` : ''}`, true)
+  drawSayAll(true)
+  speak(`${cur.name}田。${$('#vHead').textContent}。${$('#vWhy').textContent}${mine.length ? `今天你要做：${mine.join('、')}。` : ''}`, true, () => drawSayAll(false))
 }
 
 /* ---------- 原本的分頁改成「看詳細」：打開對應的區塊 ---------- */

@@ -62,6 +62,7 @@ const bearing = ([x, y], [a, b]) => (Math.atan2(a - x, b - y) * 180 / Math.PI + 
 const map = L.map('map', { zoomSnap: 0.25 })
 L.tileLayer('https://wmts.nlsc.gov.tw/wmts/PHOTO2/default/GoogleMapsCompatible/{z}/{y}/{x}', { maxZoom: 20, maxNativeZoom: 19, attribution: '空照圖 © 內政部國土測繪中心' }).addTo(map)
 L.control.scale({ imperial: false, position: 'bottomright' }).addTo(map)
+map.attributionControl.setPrefix('地圖程式 Leaflet') // 只標示，不放連結
 // 機器人鏡頭已經移到地圖下面，不再蓋住地圖左邊，留一般邊界就好
 const overviewPad = () => ({ paddingTopLeft: [30, 60], paddingBottomRight: [30, 80] })
 const allBounds = L.latLngBounds(KEYS.flatMap((k) => CROPS[k].poly))
@@ -232,7 +233,8 @@ function drawSense () {
   checks(); drawWater(); sensorList()
   const w = wx?.[c.key]; if (!w) return
   const cw = w.current, block = sprayBlock()
-  $('#wx').innerHTML = [['氣溫', `${cw.temperature_2m.toFixed(0)}°C`], ['濕度', `${cw.relative_humidity_2m}%`], ['風', `${dirName(cw.wind_direction_10m)} ${cw.wind_speed_10m.toFixed(1)} m/s`], ['未來 24 小時雨', `${rain24(w).toFixed(1)} mm`]].map(([a, b]) => `<div class="wxi"><small>${a}</small><b>${b}</b></div>`).join('') + `<div class="wxi ${block ? 'bad' : 'ok'}"><small>${cw.time.slice(11)} 更新</small><b>${block ? '不宜噴藥' : '可以噴藥'}</b></div>`
+  const arrow = `<i class="warr" style="transform:rotate(${(cw.wind_direction_10m + 180) % 360}deg)">↑</i>` // 箭頭指向風吹去的方向
+  $('#wx').innerHTML = [['🌡️', '氣溫', `${cw.temperature_2m.toFixed(0)}°C`], ['💧', '濕度', `${cw.relative_humidity_2m}%`], [arrow, '風', `${dirName(cw.wind_direction_10m)} ${cw.wind_speed_10m.toFixed(1)} m/s`], ['🌧️', '未來 24 小時雨', `${rain24(w).toFixed(1)} mm`]].map(([i, a, b]) => `<div class="wxi"><span class="wic">${i}</span><span><small>${a}</small><b>${b}</b></span></div>`).join('') + `<div class="wxi ${block ? 'bad' : 'ok'}"><span class="wic">${block ? '🚫' : '✅'}</span><span><small>${cw.time.slice(11)} 更新</small><b>${block ? '不宜噴藥' : '可以噴藥'}</b></span></div>`
   const [head, body, bad] = advise(c, w)
   $('#advice').className = 'advice' + (bad ? ' warnbg' : '')
   $('#advice').innerHTML = `<b>${head}</b>${body}`
@@ -476,29 +478,6 @@ $$('[data-sim]').forEach((b) => (b.onclick = () => {
   if (job) halt(why); else { hint(`警示：${why}`, true); setTimeout(() => hint(), 3500); log(`${cur.name}田警示：${why}`) }
 }))
 
-/* ---------- 葉色分析（本機逐點計算） ---------- */
-$('#leaf').onchange = async (e) => {
-  const file = e.target.files[0]; if (!file) return
-  let bmp
-  try { bmp = await createImageBitmap(file) } catch { $('#leafOut').hidden = false; return void ($('#leafText').textContent = '這個檔案不是可以讀的照片。') }
-  const cv = $('#cv'), w = Math.min(640, bmp.width), h = Math.round(bmp.height * w / bmp.width)
-  cv.width = w; cv.height = h
-  const g = cv.getContext('2d'); g.drawImage(bmp, 0, 0, w, h)
-  const img = g.getImageData(0, 0, w, h), d = img.data
-  let green = 0, yellow = 0
-  for (let i = 0; i < d.length; i += 4) {
-    const [r, gr, b] = [d[i], d[i + 1], d[i + 2]]
-    if (gr > r * 1.05 && gr > b * 1.1 && gr > 50) { green++; d[i] = 40; d[i + 1] = 220; d[i + 2] = 90 }
-    else if (r > 110 && gr > 100 && b < gr * 0.7 && Math.abs(r - gr) < 55) { yellow++; d[i] = 255; d[i + 1] = 200; d[i + 2] = 0 }
-  }
-  g.putImageData(img, 0, 0)
-  const n = w * h, leaf = green + yellow
-  $('#leafOut').hidden = false
-  $('#leafText').textContent = leaf / n < 0.05 ? '照片裡幾乎找不到葉子，請拍近一點、光線足一點。'
-    : `綠色 ${(green / n * 100).toFixed(0)}%、偏黃 ${(yellow / n * 100).toFixed(0)}%。葉子中偏黃 ${(yellow / leaf * 100).toFixed(0)}%${yellow / leaf > 0.3 ? '，建議到現場檢查缺肥、缺水或病蟲害。' : '，顏色大致正常。'}`
-  if (leaf / n >= 0.05 && yellow / leaf > 0.3) record(cur.key, '照片葉色偏黃', `偏黃 ${(yellow / leaf * 100).toFixed(0)}%，到現場檢查缺肥、缺水或病蟲害。`, 'alert')
-}
-
 /* ---------- 版面、視窗、長輩模式 ---------- */
 $('#crops').innerHTML = KEYS.map((k) => `<button role="tab" data-k="${k}">${thumb(CROPS[k])}<span><b><i class="lamp" id="lamp-${k}"></i>${CROPS[k].name}</b><small id="st-${k}">${CROPS[k].village}・${jiaText(CROPS[k].m2)}</small></span></button>`).join('')
 $$('#crops button').forEach((b) => (b.onclick = () => select(b.dataset.k)))
@@ -520,15 +499,22 @@ $$('[data-open]').forEach((b) => (b.onclick = () => modal(b.dataset.open)))
 $$('[data-close]').forEach((b) => (b.onclick = () => modal()))
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') modal() })
 $('#full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())
+const drawFull = () => { const on = !!document.fullscreenElement; $('#full').textContent = on ? '關掉全螢幕模式' : '全螢幕'; $('#full').classList.toggle('on', on) }
+document.addEventListener('fullscreenchange', drawFull); drawFull()
 
 /* ---------- 上台展示 ---------- */
-const say = (t) => { $('#caption').hidden = !t; $('#caption').textContent = t || '' }
-const sleep = (s, id) => new Promise((ok, no) => setTimeout(() => (id === demo ? ok() : no(new Error('stop'))), s * 1000))
-function reset () { finish(false); stopPatrol(); modal(); big(false); hint(); setSpeed(1) }
-function endDemo () { demo = 0; say(); $('#demo').textContent = '開始上台展示'; setSpeed(1) }
+let talking = false
+const say = (t) => { $('#caption').hidden = !t; $('#caption').textContent = t || ''; if (t && demo && typeof speak === 'function') { talking = true; clearTimeout(say.to); say.to = setTimeout(() => (talking = false), (t.length * 0.32 + 2) * 1000); speak(t, true, () => (talking = false)) } } // 語音壞掉時也不會卡住
+const sleep = async (s, id) => {
+  await new Promise((ok) => setTimeout(ok, s * 1000))
+  for (let n = 0; talking && id === demo && n < 60; n++) await new Promise((ok) => setTimeout(ok, 250)) // 等語音念完（最多再等 15 秒）
+  if (id !== demo) throw new Error('stop')
+}
+function reset () { finish(false); stopPatrol(); modal(); big(false); hint(); setSpeed(1); if (camera !== 'follow') setCamera('follow') }
+function endDemo () { demo = 0; say(); $('#demo').textContent = '▶ 系統展示'; $('#demo').classList.remove('on'); setSpeed(1); if (hasTTS) speechSynthesis.cancel() }
 $('#demo').onclick = async () => {
   if (demo) { endDemo(); reset(); return }
-  const id = (demo = Date.now()); $('#demo').textContent = '結束展示'
+  const id = (demo = Date.now()); $('#demo').textContent = '■ 結束系統展示'; $('#demo').classList.add('on')
   const dispatch = async (k, m) => {
     select(k); tab('job'); machine(m)
     if (m === 'drone') { spotMode = 'robot'; refreshSpot(); plan() }
@@ -547,6 +533,7 @@ $('#demo').onclick = async () => {
     select('corn'); tab('patrol'); setSpeed(10, '上台展示為了節省時間'); place(ISSUES.corn[0][0], ISSUES.corn[0][1], false)
     say('機器人平常照真實速度慢慢巡田（每秒 0.5 公尺），上台展示才快轉 10 倍。'); await sleep(8, id)
     say('發現秋行軍蟲，自動記下哪塊田、幾點幾分、該怎麼處理。'); await sleep(7, id)
+    setCamera('street'); say('機器人走到哪，畫面就跟到哪。這裡用田邊的街景，模擬機器人看到的樣子。'); await sleep(7, id); setCamera('follow')
     tab('sense'); sim.corn = 0; valve('corn', false, '展示重置'); drawSense()
     say('農民在手機按一下，遠端灌溉 7 個步驟一步一步走。實際要一個多小時，這裡快轉。'); irrigate('corn'); await sleep(4, id); while (IRR.corn) await sleep(1, id)
     setSpeed(60, '上台展示為了節省時間'); say('傳統要背著藥桶下田。現在，無人機只噴機器人標記的那一小塊。'); await dispatch('corn', 'drone'); await sleep(6, id)

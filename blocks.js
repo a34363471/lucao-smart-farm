@@ -262,4 +262,9 @@ onModal = (id) => { _onModal(id); if (id === 'blocks') blocksTab(bTab) }
 $('#howto').onclick = () => modal('tour')
 $('#tourGo').onclick = () => modal()
 $('#tourBlocks').onclick = () => openBlocks('est')
-if (!lload('tour', false)) { lsave('tour', true); setTimeout(() => { if (!demo) modal('tour') }, 600) }
+// 開場畫面：每次打開網站都先出現
+const closeSplash = () => $('#splash').classList.add('gone')
+$('#spSelf').onclick = closeSplash
+$('#spHow').onclick = () => { closeSplash(); modal('tour') }
+$('#spDemo').onclick = () => { closeSplash(); if (!demo) $('#demo').click() }
+$('#demo').addEventListener('click', closeSplash)

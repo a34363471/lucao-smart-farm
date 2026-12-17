@@ -105,20 +105,42 @@ const rate = () => speedNow()
 /* ---------- 紀錄：哪一塊田、什麼事、幾月幾日幾點幾分 ---------- */
 function record (k, what, advice, level = 'info', pos) {
   const b = BOTS[k]
-  records = [{ id: Date.now() + Math.random(), t: stamp(), k, field: `${b.c.village}${b.c.name}田`, what, advice, level, done: level === 'info', pos: pos && [toLL(pos).lat, toLL(pos).lng] }, ...records].slice(0, 200)
+  records = [{ id: Date.now() + Math.random(), t: stamp(), k, field: `${b.c.village}${b.c.name}田`, what, advice, level, done: level === 'info', pos: pos && [toLL(pos).lat, toLL(pos).lng] }, ...records].slice(0, 3000)
   lsave('records', records); drawRecords()
   if (typeof voiceSay === 'function') voiceSay(level, what, advice)
 }
 const log = (s) => record(cur.key, s, '', 'info')
+/* 紀錄會越來越多：先選月份、哪塊田、種類，再按日期收合；一次最多先列 60 筆 */
+let recMore = 60, recPicked = false // 使用者自己選過月份才記住；沒選過就一直顯示最新的月份
+const WEEK = '日一二三四五六'
+const monthOf = (r) => r.t.slice(0, 7), dayOf = (r) => r.t.slice(0, 10)
+function recOptions () {
+  const months = [...new Set(records.map(monthOf))]
+  const keep = $('#recMonth').value
+  $('#recMonth').innerHTML = months.map((m) => `<option value="${m}">${m.slice(0, 4)} 年 ${+m.slice(5, 7)} 月（${records.filter((r) => monthOf(r) === m).length} 筆）</option>`).join('') + '<option value="all">全部月份</option>'
+  $('#recMonth').value = recPicked && (keep === 'all' || months.includes(keep)) ? keep : months[0] || 'all'
+  if (!$('#recField').options.length) $('#recField').innerHTML = '<option value="all">全部的田</option>' + KEYS.map((k) => `<option value="${k}">${CROPS[k].village}${CROPS[k].name}田</option>`).join('')
+}
 function drawRecords () {
-  const only = $('#onlyThis').checked
-  const list = records.filter((r) => !only || !cur || r.k === cur.key)
-  $('#records').innerHTML = list.slice(0, 40).map((r) => `<li class="${r.level}${r.done ? ' ok' : ''}"><time>${esc(r.t)}　${esc(r.field)}</time><b>${esc(r.what)}</b>${r.advice ? `<span>${esc(r.advice)}</span>` : ''}${r.level === 'alert' ? `<button data-id="${r.id}">${r.done ? '已處理' : '標記已處理'}</button>` : ''}</li>`).join('') || '<li><span>還沒有紀錄。</span></li>'
-  $$('#records button').forEach((x) => (x.onclick = () => { const r = records.find((q) => String(q.id) === x.dataset.id); r.done = !r.done; lsave('records', records); drawRecords(); drawToday() }))
+  recOptions()
+  const m = $('#recMonth').value, f = $('#recField').value, kind = $('#recKind').value
+  const list = records.filter((r) => (m === 'all' || monthOf(r) === m) && (f === 'all' || r.k === f) &&
+    (kind === 'all' || (kind === 'todo' ? r.level === 'alert' && !r.done : r.level === kind)))
+  const todo = list.filter((r) => r.level === 'alert' && !r.done).length
+  $('#recSum').textContent = list.length ? `共 ${list.length} 筆${todo ? `，其中 ${todo} 件還沒處理` : '，都處理好了'}` : ''
+  const days = []
+  list.slice(0, recMore).forEach((r) => { const d = dayOf(r); if (!days.length || days.at(-1).d !== d) days.push({ d, rows: [] }); days.at(-1).rows.push(r) })
+  const li = (r) => `<li class="${r.level}${r.done ? ' ok' : ''}"><time>${esc(r.t.slice(11))}　${esc(r.field)}</time><b>${esc(r.what)}</b>${r.advice ? `<span>${esc(r.advice)}</span>` : ''}${r.level === 'alert' ? `<button data-id="${r.id}">${r.done ? '✓ 已處理' : '標記已處理'}</button>` : ''}</li>`
+  $('#records').innerHTML = days.map(({ d, rows }, i) => {
+    const dt = new Date(d.replace(/\//g, '-')), bad = rows.filter((r) => r.level === 'alert' && !r.done).length
+    return `<details class="recday"${i === 0 ? ' open' : ''}><summary>${+d.slice(5, 7)} 月 ${+d.slice(8, 10)} 日（星期${WEEK[dt.getDay()] ?? ''}）<span>${rows.length} 筆${bad ? `・<em>${bad} 件待處理</em>` : ''}</span></summary><ul>${rows.map(li).join('')}</ul></details>`
+  }).join('') + (list.length > recMore ? '<button id="recMoreBtn" class="big">再看更早的紀錄</button>' : '') || '<p class="status">這個條件下還沒有紀錄。</p>'
+  $$('#records [data-id]').forEach((x) => (x.onclick = () => { const r = records.find((q) => String(q.id) === x.dataset.id); r.done = !r.done; lsave('records', records); drawRecords(); drawToday() }))
+  if ($('#recMoreBtn')) $('#recMoreBtn').onclick = () => { recMore += 60; drawRecords() }
   const open = records.filter((r) => r.level === 'alert' && !r.done).length
   $('#badge').textContent = open || ''; $('#badge').hidden = !open
 }
-$('#onlyThis').onchange = drawRecords
+;['recMonth', 'recField', 'recKind'].forEach((id) => ($('#' + id).onchange = () => { recMore = 60; if (id === 'recMonth') recPicked = true; drawRecords() }))
 $('#wipe').onclick = () => { if (confirm('清除所有紀錄？（上台前清掉練習資料用）')) { records = []; lsave('records', records); drawRecords(); drawToday() } }
 $('#csv').onclick = () => {
   const q = (s) => `"${String(s).replace(/"/g, '""')}"`
@@ -336,21 +358,46 @@ finish = function (ok) {
 }
 
 /* ---------- 畫面 ---------- */
-let camera = 'follow', svUrl = '', svAt = 0
+let camera = 'follow', svUrl = '', svAt = 0, svFrom = null
+/* 機器人巡田視角：Google 街景只有在路上，所以取「田邊離機器人最近的那一點」的街景，鏡頭轉向機器人。
+   機器人走超過 15 公尺就換一張；新的那張在背後載好才換上，畫面不會閃白。左下小地圖標出機器人在哪、從哪裡看。 */
+const svMini = L.map('svMini', { zoomControl: false, attributionControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false, zoomSnap: 0.25 }).setView(CROPS.rice.poly[0], 18)
+L.tileLayer('https://wmts.nlsc.gov.tw/wmts/PHOTO2/default/GoogleMapsCompatible/{z}/{y}/{x}', { maxZoom: 20, maxNativeZoom: 19 }).addTo(svMini)
+const svField = L.polygon(CROPS.rice.poly, { color: '#ffd978', weight: 2, fill: false }).addTo(svMini)
+const svLine = L.polyline([], { color: '#fff', weight: 2, dashArray: '4 4' }).addTo(svMini)
+const svCam = L.circleMarker(CROPS.rice.poly[0], { radius: 6, color: '#fff', weight: 2, fillColor: '#2f7fb0', fillOpacity: 1 }).addTo(svMini)
+const svBot = L.circleMarker(CROPS.rice.poly[0], { radius: 7, color: '#fff', weight: 2, fillColor: '#2f7048', fillOpacity: 1 }).addTo(svMini)
+function edgePoint (P, q) { // 多邊形邊上離 q 最近的點（公尺座標）
+  let best = null, bd = Infinity
+  P.forEach((a, i) => {
+    const b = P[(i + 1) % P.length], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1
+    const t = Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / L2)), p = [a[0] + t * dx, a[1] + t * dy], d = dist(p, q)
+    if (d < bd) { bd = d; best = p }
+  })
+  return best
+}
 function setCamera (m) {
   camera = m
-  $('#followwrap').hidden = m !== 'follow'; $('#sv').hidden = m !== 'street'
+  $('#followwrap').hidden = m !== 'follow'; $('#svwrap').hidden = m !== 'street'
   $$('[data-cam]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.cam === m))
-  $('#camNote').textContent = m === 'follow' ? '跟著機器人的俯視畫面（空照圖，非即時）；黃圈是鏡頭看得到的範圍。' : '田邊 Google 街景 360 實景，代替機器人鏡頭（非即時），可拖曳轉頭。'
-  if (m === 'follow') follow.invalidateSize(); else street(true)
+  $('#camNote').textContent = m === 'follow' ? '跟著機器人的俯視畫面（空照圖，非即時）；黃圈是鏡頭看得到的範圍。' : '模擬機器人看到的畫面：用田邊離機器人最近的 Google 街景代替（非即時），機器人走到哪就換到哪；可以拖曳轉頭。'
+  if (m === 'follow') follow.invalidateSize(); else { svMini.invalidateSize(); street(true) }
 }
 $$('[data-cam]').forEach((x) => (x.onclick = () => setCamera(x.dataset.cam)))
 function street (force) {
-  if (camera !== 'street' || (!force && performance.now() - svAt < 15000)) return
-  const b = camBot(), at = toLL(b.pos)
-  const p = b.c.pts.reduce((a, q) => (q.distanceTo(at) < a.distanceTo(at) ? q : a))
-  const url = `https://maps.google.com/maps?layer=c&cbll=${p.lat},${p.lng}&cbp=12,${Math.round(bearing(toM(p), b.pos))},0,0,0&hl=zh-TW&output=svembed`
-  if (url !== svUrl) { $('#sv').src = svUrl = url; svAt = performance.now() }
+  if (camera !== 'street') return
+  const b = camBot(), e = edgePoint(b.P, b.pos)
+  svField.setLatLngs(b.c.poly); svBot.setLatLng(toLL(b.pos)); svCam.setLatLng(toLL(e)); svLine.setLatLngs([toLL(e), toLL(b.pos)])
+  svMini.setView(toLL(b.pos), 18, { animate: false })
+  $('#svTag').textContent = `${b.n} 號機器人・${b.c.name}田・${MODE[b.mode]}`
+  const moved = !svFrom || svFrom.n !== b.n || dist(svFrom.p, e) > 15
+  if (!force && (!moved || performance.now() - svAt < 8000)) return
+  const p = toLL(e), url = `https://maps.google.com/maps?layer=c&cbll=${p.lat.toFixed(6)},${p.lng.toFixed(6)}&cbp=12,${Math.round(bearing(e, b.pos))},0,0,0&hl=zh-TW&output=svembed`
+  if (url === svUrl) return
+  svUrl = url; svAt = performance.now(); svFrom = { n: b.n, p: e }
+  const back = $('.svf:not(.on)'), front = $('.svf.on')
+  back.onload = () => { if (back.src !== url) return; back.classList.add('on'); front.classList.remove('on') }
+  back.src = url
 }
 const MODE = { idle: '待命', patrol: '巡田中', goto: '前往指定位置', manual: '手動操作', return: '回充電中', charge: '充電中', watch: '監督農機' }
 function drawBot () {
@@ -369,6 +416,7 @@ function showRobot () {
   drawBot(); drawIssuesButtons(); drawRecords(); drawToday(); drawWater(); street(true)
 }
 function drawIssuesButtons () {
+  if (!$('#quiz')) return // 「出考題」已拿掉；展示時直接放狀況
   $('#quiz').innerHTML = [...ISSUES[cur.key], ...ANIMALS].map(([n], i) => `<button data-q="${i}">${n}</button>`).join('')
   $$('#quiz button').forEach((x) => (x.onclick = () => { const i = +x.dataset.q, list = [...ISSUES[cur.key], ...ANIMALS]; place(list[i][0], list[i][1], i >= ISSUES[cur.key].length) }))
 }

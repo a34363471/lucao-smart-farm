@@ -2,25 +2,20 @@
 /* 簡報兩頁的功能：語音、遠端灌溉 7 步、多機協同與精準噴藥、定時巡田、功能對照、推廣套件、SDG、QR */
 
 /* ---------- 語音提示（瀏覽器內建語音，真的會念） ---------- */
-let voiceOn = lload('voice', false), zhVoice = null
+let zhVoice = null
 const hasTTS = 'speechSynthesis' in window
-const pickVoice = () => { const v = speechSynthesis.getVoices(); zhVoice = v.find((x) => /zh[-_](TW|HK)/i.test(x.lang)) || v.find((x) => /^zh/i.test(x.lang)) || null }
+// 優先用台灣國語的自然語音（Edge 有 HsiaoChen／HsiaoYu Natural），沒有才用一般中文語音
+const pickVoice = () => { const v = speechSynthesis.getVoices(), tw = v.filter((x) => /zh[-_]TW/i.test(x.lang)); zhVoice = tw.find((x) => /Natural|Online/i.test(x.name)) || tw[0] || v.find((x) => /^zh/i.test(x.lang)) || null }
 if (hasTTS) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice }
-function speak (t, force) {
-  if (!hasTTS || !(voiceOn || force)) return
+function speak (t, force, done) {
+  if (!hasTTS || !force) return done?.()
   speechSynthesis.cancel()
-  const u = new SpeechSynthesisUtterance(t); u.lang = 'zh-TW'; u.rate = 0.9
+  const u = new SpeechSynthesisUtterance(t); u.lang = 'zh-TW'; u.rate = 0.95
   if (zhVoice) u.voice = zhVoice
+  u.onend = u.onerror = () => done?.()
   speechSynthesis.speak(u)
 }
-function voiceSay (level, what, advice) { if (level === 'alert') speak(`${what}。${advice || ''}`) }
-function drawVoice () { $('#voice').textContent = `語音提示：${voiceOn ? '開' : '關'}`; $('#voice').setAttribute('aria-pressed', voiceOn) }
-$('#voice').onclick = () => {
-  voiceOn = !voiceOn; lsave('voice', voiceOn); drawVoice()
-  if (!hasTTS) return toast('這個瀏覽器沒有語音功能')
-  if (voiceOn) { speak('語音提示已開啟'); if (!zhVoice) toast('這台電腦找不到中文語音，聲音可能不是國語') } else speechSynthesis.cancel()
-}
-drawVoice()
+function voiceSay () {} // 語音只在「系統展示」和「念給我聽」出現，不另外開語音模式
 
 /* ---------- 遠端智慧灌溉 7 步驟 ---------- */
 const IRR = {}
