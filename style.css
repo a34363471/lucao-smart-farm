@@ -595,3 +595,5 @@ button{line-height:1.35}
 /* 感測器卡：名稱整行不斷字（小一點），說明一項一行 */
 .scard .sh b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .scard small br+*{margin:0}
+/* 系統展示打開視窗（3D、系統積木）時，字幕浮在視窗上面，不會被蓋住 */
+@media(min-width:861px){body:has(.modal:not([hidden])) .caption{position:fixed;z-index:3000;left:50%;right:auto;bottom:24px;transform:translateX(-50%);max-width:min(900px,90vw)}}

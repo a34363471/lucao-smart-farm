@@ -524,7 +524,10 @@ $('#demo').onclick = async () => {
   try {
     reset(); tab('today'); preview.clearLayers(); map.flyToBounds(allBounds, overviewPad())
     say('老人家想顧田，只是不想再那麼辛苦。所以，讓農田來到他面前。'); await sleep(7, id)
-    say(''); openBlocks('d3'); await sleep(10, id); modal()
+    say(''); openBlocks('d3'); await sleep(1.5, id)
+    say('這是我們這組自己做的 3D 模型，說明一套系統怎麼同時照顧不同的作物。'); await sleep(5, id)
+    say('傳統農事的基礎不變，改由無人機、智慧鐵牛和巡田機器人來做。'); await sleep(5, id)
+    say('實際的田分散在光潭、碧潭、下潭三個村，各自感測、各自管理。'); await sleep(5, id); modal()
     say('鹿草的田分散在各村，上面的燈號一眼看出哪塊田要注意。'); await sleep(5, id)
     for (const [k, t] of [['rice', '光潭村的稻田：二期稻收完了，系統知道現在是整地期。'], ['corn', '碧潭村的玉米：播種兩個月，正在抽穗，最怕缺水。'], ['melon', '碧潭村的洋香瓜：種在溫網室，快採收，天冷要保溫。'], ['watermelon', '光潭村的西瓜：還沒種，一月定植，現在先整地。'], ['okra', '下潭村的秋葵：天冷了，採收進入尾聲。']]) {
       select(k); tab('today'); say(t); await sleep(5, id)
